@@ -3,9 +3,31 @@
   "framework": null,
   "buildCommand": "node tools/build-vercel.mjs",
   "outputDirectory": "public",
-  "functions": { "api/share.js": { "includeFiles": "index.html" } },
+  "functions": {
+    "api/share.js": {
+      "includeFiles": "{index.html,assets/*.webp,node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff}"
+    }
+  },
   "rewrites": [
-    { "source": "/share/match/:id", "destination": "/api/share?kind=match&id=:id" },
-    { "source": "/share/player/:id", "destination": "/api/share?kind=player&id=:id" }
+    {
+      "source": "/share/match/:id",
+      "destination": "/api/share?kind=match&id=:id"
+    },
+    {
+      "source": "/share/player/:id",
+      "destination": "/api/share?kind=player&id=:id"
+    },
+    {
+      "source": "/share/group/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/share/games/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/share/page/:id",
+      "destination": "/index.html"
+    }
   ]
 }

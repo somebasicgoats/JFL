@@ -1,0 +1,239 @@
+// League screens share the existing data model and bilingual navigation.
+function publicShareURL(kind,id){
+  const url=new URL(previewURL(kind,id));
+  if(url.host==="jfl-gray.vercel.app")url.host="new-korp-league.vercel.app";
+  return url.href;
+}
+
+function weekPicker(date,context){
+  const start=monday(date), end=shiftDay(start,4);
+  const button=(days,label)=>`<button type="button" aria-label="${label}" data-days="${days}">${ic("chevl",19)}</button>`;
+  return `<div class="week-nav" data-week="${context}">
+    ${button(-7,phrase("Previous week","Semaine précédente"))}
+    <span aria-live="polite">${fd(start)} – ${fd(end)}</span>
+    ${button(7,phrase("Next week","Semaine suivante"))}
+  </div>`;
+}
+document.addEventListener("click",e=>{
+  const arrow=e.target.closest(".week-nav [data-days]");
+  if(!arrow)return;
+  const ctx=arrow.parentNode.dataset.week, delta=Number(arrow.dataset.days);
+  if(ctx==="award")periods.week=shiftDay(periods.week,delta);
+  else{
+    const state=ctx==="stats"?statsPeriod:recordPeriod;
+    state.date=shiftDay(monday(state.date),delta);
+  }
+  render();
+  document.querySelector(`[data-week="${ctx}"] [data-days="${delta}"]`)?.focus({preventScroll:true});
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&e.target.matches(".fcw,.brand"))e.target.click();
+});
+document.addEventListener("error",e=>{
+  if(e.target.matches?.(".card-face,.nationality-flag,.leader-photo"))e.target.remove();
+},true);
+
+// Keep the lines separated even in a five-man midfield or a 4-2-3-1.
+function slotLocation([pos,x,y],formation){
+  const deep=formation.some(([role])=>role==="CAM");
+  const line=y<30?0:y<45?1:y<65?2:y<85?3:4;
+  const row=(deep?[10,30,50,70,90]:[13,32,40,66,89])[line];
+  return [pos,x,row+(y<30&&pos!=="ST"?3:pos==="CDM"&&!deep?4:0)];
+}
+
+const trophies={
+  player:["Player of the season","Joueur de la saison",20],
+  goalkeeper:["Goalkeeper of the season","Meilleur gardien de but",3],
+  defender:["Defender of the season","Meilleur défenseur",5],
+  prospect:["Most promising player","Joueur le plus prometteur",5],
+  scorer:["Top scorer","Meilleur buteur"],
+  playmaker:["Top assist provider","Meilleur passeur",1],
+  fairplay:["Fair play award","Joueur le plus fair-play",3],
+  performance:["Performance of the season","Meilleure performance",5],
+  match:["Match of the season","Meilleur match",5],
+  goal:["Goal of the season","Meilleur but",5],
+  xi:["Team of the season","XI type de la saison"]
+};
+let awardType="all";
+function awardName(id){
+  if(id==="impact")return phrase("Impact substitute","Remplaçant décisif");
+  return trophies[id]?phrase(...trophies[id]):id;
+}
+function ceremonyView(){
+  const rows=Object.entries(trophies).map(([key,[,,n]],index)=>{
+    let detail=phrase(n+" nominees",n+" nominés");
+    if(key==="scorer")detail=phrase("Goals","Buts");
+    if(key==="playmaker")detail=phrase("1 winner","1 gagnant");
+    if(key==="match")detail=phrase("5 nominated matches","5 matchs nominés");
+    if(["performance","goal"].includes(key))detail="5 nominations";
+    if(key==="xi")detail=phrase("Teams A & B","Équipes A et B");
+    return `<li><b>${String(index+1).padStart(2,"0")}</b><strong>${awardName(key)}</strong><span>${detail}</span></li>`;
+  }).join("");
+  return `<section class="ceremony">
+    <header><div class="eyebrow">${ic("trophy",20)} JFL · ${phrase("December 29, 2026","29 décembre 2026")}</div>
+    <h1>${phrase("JFL Awards","Lauréats JFL")} <em>2026</em></h1>
+    <p>${phrase("In person or on Discord. The league will confirm the format.","En présentiel ou sur Discord. La ligue confirmera le format.")}</p></header>
+    <div class="timeline">
+      <div>${phrase("Stats considered","Statistiques retenues")}<strong>${phrase("Aug 28 – Dec 11","28 août – 11 déc.")}</strong></div>
+      <div>${phrase("Candidate announcement","Annonce des candidats")}<strong>${phrase("December 11","11 décembre")}</strong></div>
+      <div>${phrase("Vote to select nominees","Vote pour élire les nominés")}<strong>${phrase("December 12–24","12 au 24 décembre")}</strong></div>
+    </div>
+    <ol>${rows}</ol>
+    <div class="card"><h2>${phrase("Eligibility","Admissibilité")}</h2>
+    <p>${phrase("Goalkeepers and defenders must play that position and have played a majority of their matches there.","Pour les prix du meilleur gardien et du meilleur défenseur, le joueur doit occuper ce poste et y avoir joué la majorité de ses matchs.")}</p>
+    ${phrase("Both teams of the season will be selected using the pots players chose on the league website.","Les équipes A et B du XI type seront composées selon les pots choisis sur le site de la ligue.")}</div>
+  </section>`;
+}
+
+function seasonAwardsUI(){
+  const saved=Object.entries(leagueSettings).filter(([k,a])=>k.startsWith("honour:")&&(!seasonFilter||a.season===seasonFilter));
+  const results=saved.map(([,a])=>{
+    const match=S.games.find(g=>String(g.id)===a.match);
+    const target=[a.player?playerLink(a.player):"",match?matchLink(match):"",a.squad?.map(n=>playerLink(n)).join(", ")].filter(Boolean).join(" · ");
+    return [esc(seasonLabel(a.season)),esc(awardName(a.category))+(a.side?" "+esc(a.side):""),target];
+  });
+  const form=isAdmin?`<form class="team-fields" data-league-form="honour">
+    ${seasonSelect("honour-season",seasonFilter,false)}
+    <select name="category">${Object.keys(trophies).map(k=>`<option value="${k}">${awardName(k)}</option>`).join("")}</select>
+    <div id="honour-target"></div>
+    <button class="btn">${phrase("Save winner","Enregistrer le gagnant")}</button>
+  </form>`:"";
+  return `<section class="card" id="season-awards"><h2>${phrase("Season award winners","Gagnants des prix de saison")}</h2>
+    ${results.length?metricTable([phrase("Season","Saison"),phrase("Award","Prix"),phrase("Winner","Lauréat")],results):t("none")}${form}</section>`;
+}
+function eligibleDate(date,season){
+  return inSeason(date,season)&&(seasonBy(season)?.name!=="2026"||(date>="2026-08-28"&&date<="2026-12-11"));
+}
+function honourFields(){
+  const target=$("honour-target");
+  if(!target)return;
+  const category=target.closest("form").elements.category.value, season=gv("honour-season");
+  const pick=field=>`<select name="${field}" required><option value="">${t("pickp")}</option>${names().map(n=>`<option>${esc(n)}</option>`).join("")}</select>`;
+  const match=`<select required name="match"><option value="">${phrase("Choose match","Choisir le match")}</option>${S.games.filter(g=>eligibleDate(g.date,season)).map(g=>`<option value="${esc(g.id)}">${esc(matchLabel(g))}</option>`).join("")}</select>`;
+  target.innerHTML=category==="xi"?`<select name="side"><option>A</option><option>B</option></select>`+pick("squad").repeat(11):
+    (category==="match"?"":pick("player"))+(["match","goal","performance"].includes(category)?match:"");
+}
+document.addEventListener("change",e=>{
+  if(e.target.matches('#honour-season, #season-awards [name="category"]'))honourFields();
+});
+async function saveHonour(form,data){
+  const season=gv("honour-season"), category=data.category;
+  const invalid=()=>{throw Error(phrase("Check the season, match and winner selection.","Vérifie la saison, le match et la sélection des lauréats."))};
+  if(!seasonBy(season)||!Object.hasOwn(trophies,category))invalid();
+  const record={season,category};
+  if(category==="xi"){
+    record.squad=new FormData(form).getAll("squad");
+    record.side=data.side;
+    if(new Set(record.squad.map(nk)).size!==11)invalid();
+  }else if(category!=="match")record.player=data.player;
+  if(record.player&&!names().some(n=>nk(n)===nk(record.player)))invalid();
+  if(data.match){
+    const game=S.games.find(g=>String(g.id)===data.match&&eligibleDate(g.date,season));
+    if(!game||record.player&&!game.teams.some(t=>t.players.some(p=>nk(p.n)===nk(record.player))))invalid();
+    record.match=data.match;
+  }
+  await saveLeague("honour:"+season+":"+category+(record.side?":"+record.side:""),record);
+}
+let featuredId="",leaderMetric="g",quizPick="",quizRound=0;
+let rotationPaused=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const leagueArrow='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
+function stadium(){
+  const season=seasonOf(today)||seasonOf(S.games[0]?.date)||{name:today.slice(0,4)};
+  const name=config("league-name","");
+  const title=(!name||name==="Ligue New Korp / New Korp League")?
+    phrase('New Korp <em>League</em>','Ligue <em>New Korp</em>'):esc(name);
+  const sides=Array.from({length:15},(_,i)=>`<i style="transform:translateZ(${i-7}px)"></i>`).join("");
+  return `<header class="stadium">
+    <div class="stadium-copy">
+      <div class="eyebrow"><i></i>${phrase("Season","Saison")} ${esc(season.name)} <span> / </span> EEIL · Laval</div>
+      <h1>${title}</h1>
+      <p>${phrase("Lunchtime soccer at École d’éducation internationale de Laval","La ligue de soccer du midi à l’École d’éducation internationale de Laval")}</p>
+      <div class="hero-actions"><button class="btn" data-go="games">${phrase("View matches","Voir les matchs")} ${leagueArrow}</button>
+        <button class="btn ghost" data-go="stats" id="go-ceremony">${ic("trophy",18)} ${phrase("2026 Awards","Lauréats 2026")}</button></div>
+    </div>
+    <div class="crest-stage" aria-hidden="true"><div class="spinner${rotationPaused?" paused":""}">${sides}<i class="front"></i><i class="back"></i></div></div>
+    <button id="spin-toggle" type="button"></button>
+  </header>`;
+}
+function matchSpotlight(){
+  const games=S.games, i=Math.max(0,games.findIndex(g=>g.id===featuredId)), g=games[i];
+  if(!g)return `<p>${loaded?t("nogames"):t("loading")}</p>`;
+  const team=(n)=>`<div class="club">${logoImage(teamLogoURL(g.teams[n]))||shirt(teamColor(g.teams[n],n),true)}<strong>${esc(teamLabel(g.teams[n]))}</strong></div>`;
+  return `<header><h2>${i?phrase("Match result","Résultat du match"):phrase("Latest result","Dernier résultat")}</h2>
+    <div class="turn"><button data-step="1" aria-label="${phrase("Older match","Match précédent")}" ${i===games.length-1?"disabled":""}>${ic("chevl")}</button>
+    <button data-step="-1" aria-label="${phrase("Newer match","Match suivant")}" ${i===0?"disabled":""}>${ic("chevl")}</button></div></header>
+    <div class="score-stage"><time>${esc(fd(g.date))}</time>
+    <div class="clubs">${team(0)}<div><span>${phrase("Full time","Terminé")}</span>${matchLink(g,score(g,0)+" – "+score(g,1),"final-score")}</div>${team(1)}</div>
+    <div>${competitionLink(g.type,matchTypeLabel(g))}</div></div>
+    <footer>${matchLink(g,phrase("Match report","Fiche du match"),"report-link").replace("</a>",leagueArrow+"</a>")}${shareControl(g)}</footer>`;
+}
+function ranksPanel(){
+  const keys=[["g",t("goals")],["a",t("assists")],["ga",phrase("G + A","B + PD")],["c",phrase("Clean sheets","Blanchissages")],["m",phrase("MOTM","HDM")]];
+  const rows=topN(apps(),leaderMetric,5,false);
+  const list=rows.map(r=>{
+    const rank=rows.findIndex(other=>other[leaderMetric]===r[leaderMetric])+1;
+    return `<li><b>${rank}</b><span class="portrait">${ic("user",18)}${logo(config("photo:"+nk(r.n)),"leader-photo")}</span><span>${playerLink(r.n)} ${posTag(nk(r.n))}</span><strong>${r[leaderMetric]}</strong></li>`;
+  }).join("");
+  return `<header><h2>${phrase("League leaders","Meneurs de la ligue")}</h2><button class="shortcut" data-go="leaders">${t("leaders")} ${leagueArrow}</button></header>
+    <div class="rank-tabs">${keys.map(([key,label])=>`<button data-rank="${key}" aria-pressed="${key===leaderMetric}">${esc(label)}</button>`).join("")}</div>
+    <ol>${list||t("none")}</ol>`;
+}
+function recentPanel(){
+  return `<header><h2>${phrase("Recent matches","Matchs récents")}</h2><button class="shortcut" data-go="games">${phrase("See all","Tout voir")} ${leagueArrow}</button></header>
+  <ul>${S.games.slice(0,5).map(g=>`<li><a data-match-link="${esc(g.id)}" href="${esc(previewURL("match",String(g.id)))}">
+    <time>${esc(fd(g.date))}</time><span>${esc(teamLabel(g.teams[0]))}</span>${crest(g.teams[0],0)}
+    <b>${score(g,0)} – ${score(g,1)}</b>${crest(g.teams[1],1)}<span>${esc(teamLabel(g.teams[1]))}</span></a></li>`).join("")}</ul>`;
+}
+function playerQuiz(){
+  const rows=agg(apps(),false).filter(r=>r.ga+r.c>0).sort((a,b)=>a.n.localeCompare(b.n,"fr"));
+  if(rows.length<3)return "";
+  const seed=Math.floor(Date.parse(today)/86400000)+quizRound;
+  const answer=rows[seed%rows.length], clue=r=>[r.g,r.a,r.c].join("/");
+  const options=rows.filter(r=>clue(r)!==clue(answer)).sort((a,b)=>Math.sin(seed+a.ga)-Math.sin(seed+b.ga)).slice(0,2);
+  if(options.length<2)return "";
+  options.splice((seed*7+answer.g)%3,0,answer);
+  return `<header><h2>${phrase("Who am I?","Qui suis-je ?")}</h2><small>QUIZ JFL</small></header>
+  <p>${phrase("Find the player from these competitive stats.","Trouve le joueur à partir de ses stats en compétition.")}</p>
+  <div class="clues">${[["g",t("goals")],["a",t("assists")],["c",t("cleansheets")]].map(([k,l])=>`<div><b>${answer[k]}</b>${l}</div>`).join("")}</div>
+  <div class="guesses">${options.map(r=>`<button data-guess="${esc(r.n)}" ${quizPick?"disabled":""}>${esc(r.n)}</button>`).join("")}</div>
+  ${quizPick?`<p role="status">${quizPick===answer.n?phrase("Correct!","Bien joué !"):phrase("It was ","C’était ")+playerLink(answer.n)} <button class="shortcut" id="quiz-next">${phrase("Play again","Rejouer")} ${leagueArrow}</button></p>`:""}`;
+}
+function homeView(){
+  return stadium()+`<div class="league-grid">
+    <section class="panel spotlight">${matchSpotlight()}</section>
+    <section class="panel rankings">${ranksPanel()}</section>
+    <section class="panel recent">${recentPanel()}</section>
+    <section class="panel quiz">${playerQuiz()}</section>
+  </div>`+latestMatchNews(S.games);
+}
+function bindHome(view){
+  function spinState(){
+    const button=$("spin-toggle");
+    view.querySelector(".spinner").classList.toggle("paused",rotationPaused);
+    button.setAttribute("aria-label",rotationPaused?phrase("Rotate crest","Faire tourner le logo"):phrase("Pause rotation","Suspendre la rotation"));
+    button.innerHTML=`<svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor"><path d="${rotationPaused?"M5 3L17 10 5 17Z":"M5 4h3v12H5zM12 4h3v12h-3z"}"/></svg>`;
+  }
+  spinState();
+  view.onclick=e=>{
+    const b=e.target.closest("button");if(!b)return;
+    if(b.id==="spin-toggle"){rotationPaused=!rotationPaused;spinState()}
+    if(b.id==="go-ceremony")awardsPane="ceremony";
+    if(b.dataset.go==="leaders")sortKey=leaderMetric;
+    if(b.dataset.rank){
+      leaderMetric=b.dataset.rank;
+      view.querySelector(".rankings").innerHTML=ranksPanel();
+      view.querySelector(`[data-rank="${leaderMetric}"]`).focus({preventScroll:true});
+    }
+    if(b.dataset.step){
+      const index=Math.max(0,S.games.findIndex(g=>g.id===featuredId));
+      featuredId=S.games[index+Number(b.dataset.step)]?.id;
+      view.querySelector(".spotlight").innerHTML=matchSpotlight();
+      view.querySelector(`[data-step="${b.dataset.step}"]`).focus({preventScroll:true});
+    }
+    if(b.dataset.guess||b.id==="quiz-next"){
+      quizPick=b.dataset.guess||"";if(!quizPick)quizRound++;
+      view.querySelector(".quiz").innerHTML=playerQuiz();
+      view.querySelector("#quiz-next,.guesses button:enabled")?.focus({preventScroll:true});
+    }
+  };
+}
