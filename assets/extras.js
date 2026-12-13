@@ -228,14 +228,13 @@ function shuffle(items){
 // Draw a distinct pair before randomizing the side of the winning player.
 function duelRound(players){
   const recent=recentQuestions.get("duel")||[];
-  let minGap=Infinity,pairs=[];
+  let pairs=[];
   for(const key of ["g","a","ga","c","m"]){
     const eligible=players.filter(p=>p[key]>0);
     for(let i=0;i<eligible.length;i++)for(let j=i+1;j<eligible.length;j++){
       const x=eligible[i],y=eligible[j],gap=Math.abs(x[key]-y[key]);
-      if(!gap||gap>minGap)continue;
-      if(gap<minGap){pairs=[];minGap=gap}
-      pairs.push({key,x,y,id:JSON.stringify([nk(x.n),nk(y.n)].sort())});
+      if(!gap||gap>4)continue;
+      pairs.push({key,x,y,gap,id:JSON.stringify([nk(x.n),nk(y.n)].sort())});
     }
   }
   if(!pairs.length)return;
@@ -251,6 +250,10 @@ function duelRound(players){
     prefer(p=>![p.x.n,p.y.n].some(n=>prev.names.includes(n)));
   }
   const draw=list=>list[Math.floor(Math.random()*list.length)];
+  // Weight available gaps 4:3:2:1 independently of the number of eligible pairs.
+  const gaps=new Set(pairs.map(p=>p.gap));
+  const gap=draw([1,1,1,1,2,2,2,3,3,4].filter(n=>gaps.has(n)));
+  pairs=pairs.filter(p=>p.gap===gap);
   // Sample levels evenly so large groups with one or two goals don't dominate.
   const key=draw([...new Set(pairs.map(p=>p.key))]);
   const byLevel=new Map();

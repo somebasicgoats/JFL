@@ -34,19 +34,23 @@ test("Every challenge offers one correct choice and duels avoid ties",()=>{
    }
  }
 });
-test("Duels select the closest positive totals, alternating pairs before reuse",()=>{
+test("Duels use gaps from one to four, alternating pairs before reuse",()=>{
  const pool=[1,2,5,6,9,10,50,0].map((g,i)=>({n:"P"+i,g,a:0,c:0,m:0}));
  const recent=[];
  for(let i=0;i<30;i++){
   const q=app.duelRound(pool);
   const [a,b]=q.options.map(n=>q.values.get(n));
-  assert.equal(Math.abs(a-b),1);
+  assert([1,2,3,4].includes(Math.abs(a-b)));
   assert(Math.min(a,b)>0);
   const id=q.options.slice().sort().join("/");
   assert(!recent.includes(id));
   recent.unshift(id);recent.length=Math.min(2,recent.length);
  }
  assert.equal(app.duelRound([pool[0],pool[7]]),undefined);
+ for(const gap of [0,1,2,3,4,5]){
+   const round=app.duelRound([{n:"A",g:8},{n:"B",g:8+gap}]);
+   assert.equal(round?.answer,gap>=1&&gap<=4?"B":undefined);
+ }
  const sparse=app.duelRound([pool[0],pool[2],pool[6]]);
  assert.equal(sparse.values.get(sparse.answer),5);
 });
