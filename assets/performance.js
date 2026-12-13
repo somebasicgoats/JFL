@@ -91,7 +91,7 @@ function boxScore(g,i){
 }
 function teamsBox(g){return `<div class="team-boxes">${boxScore(g,0)+boxScore(g,1)}</div>${formKey()}`}
 function fixtureScore(g,large=false){
-  const club=i=>`<div>${crest(g.teams[i],i)}<b>${esc(teamLabel(g.teams[i]))}</b></div>`;
+  const club=i=>`<div><a class="team-route" href="${clubURL(g.teams[i])}">${crest(g.teams[i],i)}<b>${esc(teamLabel(g.teams[i]))}</b></a></div>`;
   const result=score(g,0)+" – "+score(g,1);
   return `<div class="fixture-score">${club(0)}<strong>${large?result:matchLink(g,result)}</strong>${club(1)}</div>`;
 }
@@ -121,7 +121,7 @@ function reportPage(g){
   <div>${neighbor(1,phrase("‹ Previous","‹ Précédent"))}${neighbor(-1,phrase("Next ›","Suivant ›"))}</div></div>
   <article class="report"${matchBannerColors(g)}><header class="match-hero">
     <div class="report-meta">${competitionLink(g.type,matchTypeLabel(g))}<time>${fd(g.date)}</time></div>
-    ${fixtureScore(g,true)}${shareControl(g)}</header>
+    ${fixtureScore(g,true)}<div class="report-tools">${shareControl(g)}${isAdmin?`<button id="report-edit" class="btn">${ic("edit")} ${t("editg")}</button>`:""}</div></header>
     <div class="report-grid"><section class="card events"><h2>${t("vtl")}</h2>${tlHTML(g)}</section>
     <div>${star}${gameSummary(g)}${g.match_notes?`<section class="card"><h2>${phrase("Match notes","Notes du match")}</h2><p class="plain-text">${esc(g.match_notes)}</p></section>`:""}</div></div>
     <section class="card"><h2>${phrase("Player performances","Performances individuelles")}</h2>${teamsBox(g)}</section>${chatPanel(g)}</article>`;

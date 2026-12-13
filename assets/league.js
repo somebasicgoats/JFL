@@ -159,7 +159,7 @@ async function saveHonour(form,data){
   }
   await saveLeague("honour:"+season+":"+category+(record.side?":"+record.side:""),record);
 }
-let featuredId="",leaderMetric="g",quizPick="",quizRound=0;
+let featuredId="",leaderMetric="g";
 let rotationPaused=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const leagueArrow='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
 function stadium(){
@@ -210,20 +210,6 @@ function recentPanel(){
   <ul>${S.games.slice(0,5).map(g=>`<li><a data-match-link="${esc(g.id)}" href="${esc(previewURL("match",String(g.id)))}">
     <time>${esc(fd(g.date))}</time><span>${esc(teamLabel(g.teams[0]))}</span>${crest(g.teams[0],0)}
     <b>${score(g,0)} – ${score(g,1)}</b>${crest(g.teams[1],1)}<span>${esc(teamLabel(g.teams[1]))}</span></a></li>`).join("")}</ul>`;
-}
-function playerQuiz(){
-  const rows=agg(apps(),false).filter(r=>r.ga+r.c>0).sort((a,b)=>a.n.localeCompare(b.n,"fr"));
-  if(rows.length<3)return "";
-  const seed=Math.floor(Date.parse(today)/86400000)+quizRound;
-  const answer=rows[seed%rows.length], clue=r=>[r.g,r.a,r.c].join("/");
-  const options=rows.filter(r=>clue(r)!==clue(answer)).sort((a,b)=>Math.sin(seed+a.ga)-Math.sin(seed+b.ga)).slice(0,2);
-  if(options.length<2)return "";
-  options.splice((seed*7+answer.g)%3,0,answer);
-  return `<header><h2>${phrase("Who am I?","Qui suis-je ?")}</h2><small>QUIZ JFL</small></header>
-  <p>${phrase("Find the player from these competitive stats.","Trouve le joueur à partir de ses stats en compétition.")}</p>
-  <div class="clues">${[["g",t("goals")],["a",t("assists")],["c",t("cleansheets")]].map(([k,l])=>`<div><b>${answer[k]}</b>${l}</div>`).join("")}</div>
-  <div class="guesses">${options.map(r=>`<button data-guess="${esc(r.n)}" ${quizPick?"disabled":""}>${esc(r.n)}</button>`).join("")}</div>
-  ${quizPick?`<p role="status">${quizPick===answer.n?phrase("Correct!","Bien joué !"):phrase("It was ","C’était ")+playerLink(answer.n)} <button class="shortcut" id="quiz-next">${phrase("Play again","Rejouer")} ${leagueArrow}</button></p>`:""}`;
 }
 function homeView(){
   return stadium()+`<div class="league-grid">
@@ -290,10 +276,6 @@ function bindHome(view){
       view.querySelector(".spotlight").innerHTML=matchSpotlight();
       view.querySelector(`[data-step="${b.dataset.step}"]`).focus({preventScroll:true});
     }
-    if(b.dataset.guess||b.id==="quiz-next"){
-      quizPick=b.dataset.guess||"";if(!quizPick)quizRound++;
-      view.querySelector(".quiz").innerHTML=playerQuiz();
-      view.querySelector("#quiz-next,.guesses button:enabled")?.focus({preventScroll:true});
-    }
+    playRound(b);
   };
 }
