@@ -292,6 +292,32 @@ function partnerRound(pick){
   return {mode:"partner",scorer:target.name,answer,options:shuffle([answer,...others]),
     g:shuffle(games)[0],count:games.length,eliminate:others[0],hint:false};
 }
+function matchChallenge(mode,pick){
+  const rounds=[];
+  for(const g of S.games){
+    if(g.friendly)continue;
+    const players=g.teams.flatMap(t=>t.players).filter(p=>p.n&&!isNA(p.n));
+    const names=new Map(players.map(p=>[nk(p.n),p.n]));
+    if(names.size<3)continue;
+    let key;
+    if(mode==="opener"){
+      const events=goalSequence(g);
+      if(!events.length||events[0].og||events.length!==score(g,0)+score(g,1))continue;
+      key=events[0].s;
+    }else if(mode==="mvp")key=g.motm;
+    else{
+      const high=Math.max(...players.map(p=>+p.g||0));
+      const leaders=players.filter(p=>+p.g===high);
+      if(high<1||leaders.length!==1)continue;
+      key=leaders[0].n;
+    }
+    const answer=key&&names.get(nk(key));
+    if(!answer)continue;
+    const others=shuffle([...names.values()].filter(n=>n!==answer)).slice(0,2);
+    rounds.push({mode,g,answer,options:shuffle([answer,...others])});
+  }
+  return pick(rounds,r=>r.g.id);
+}
 function newRound(mode){
   const players=agg(apps(),false).filter(r=>r.n&&!isNA(r.n)&&(r.ga+r.c>0));
   const random=list=>shuffle(list)[0];
@@ -303,13 +329,15 @@ function newRound(mode){
   };
   if(mode==="duel")return duelRound(players);
   if(mode==="partner")return partnerRound(pick);
+  if(["opener","mvp","finisher"].includes(mode))return matchChallenge(mode,pick);
   const clue=r=>[r.g,r.a,r.c].join("/");
   const answer=pick(players.filter(r=>players.filter(x=>clue(x)===clue(r)).length===1),r=>r.n);
   if(!answer||players.length<2)return;
   return {mode,stats:answer,answer:answer.n,options:shuffle([answer.n,...shuffle(players.filter(r=>r!==answer)).slice(0,2).map(r=>r.n)])};
 }
 function funLabel(mode){
-  return {identity:phrase("Who am I?","Qui suis-je ?"),duel:phrase("Player duel","Duel de joueurs"),partner:phrase("Find the assist","Le bon duo")}[mode];
+  return {identity:phrase("Who am I?","Qui suis-je ?"),duel:phrase("Player duel","Duel de joueurs"),partner:phrase("Find the assist","Le bon duo"),
+    opener:phrase("First strike","Premier but"),mvp:phrase("Spot the MVP","Trouve le MVP"),finisher:phrase("Top scorer","Meilleur buteur")}[mode];
 }
 function roundHTML(mode){
   if(!loaded)return t("loading");
@@ -318,7 +346,9 @@ function roundHTML(mode){
   const {stats,g,key,values,options,answer,scorer,hint,eliminate,count}=question;
   const answered=choice>=0,correct=options[choice]===answer;
   const metric={g:t("goals"),a:t("assists"),ga:phrase("Goals + assists","Buts + passes"),c:t("cleansheets"),m:phrase("Player of the match awards","Titres de joueur du match")};
-  const prompt=mode==="identity"?`<p>${phrase("Find the player from these competitive stats.","Retrouve le joueur grâce à ses stats en compétition.")}</p>
+  const challenge={opener:phrase("Who opened the scoring?","Qui a ouvert la marque ?"),mvp:phrase("Who was player of the match?","Qui a été élu joueur du match ?"),finisher:phrase("Who scored the most goals in this match?","Qui a marqué le plus de buts dans ce match ?")}[mode];
+  const prompt=challenge?`<p>${challenge}</p><div class="challenge-score"><small>${fd(g.date)}</small><strong>${esc(teamLabel(g.teams[0]))} <b>${score(g,0)}–${score(g,1)}</b> ${esc(teamLabel(g.teams[1]))}</strong></div>`:
+    mode==="identity"?`<p>${phrase("Find the player from these competitive stats.","Retrouve le joueur grâce à ses stats en compétition.")}</p>
     <div class="clues">${["g","a","c"].map(k=>`<div><b>${stats[k]}</b>${t({g:"goals",a:"assists",c:"cleansheets"}[k])}</div>`).join("")}</div>`:
     mode==="duel"?`<p>${phrase("Who has more in competitive play?","Qui en a le plus en compétition ?")}</p><h3>${metric[key]}</h3>`:
     `<p>${phrase("Which of these players assisted a competitive goal by…","Qui a fait une passe décisive en compétition à…")}</p>
@@ -329,8 +359,8 @@ function roundHTML(mode){
       ${mode==="identity"?"":leaguePortrait(value)}<span>${esc(value)}</span>${values?`<strong>${answered?values.get(value):"?"}</strong>`:""}</button>`;
   }).join("");
   const help=mode==="partner"&&!answered&&!hint?`<button id="pair-hint">${ic("wand",16)} ${phrase("Hint · Remove a wrong answer","Indice · Éliminer une réponse")}</button>`:"";
-  const proof=g?` · ${count} ${count===1?phrase("assist","passe décisive"):t("assists").toLowerCase()} · ${matchLink(g,phrase("View match","Voir le match"))}`:"";
-  return `${prompt}<div class="guesses mode-${mode}">${buttons}</div>${help}
+  const proof=g?(challenge?"":` · ${count} ${count===1?phrase("assist","passe décisive"):t("assists").toLowerCase()}`)+" · "+matchLink(g,phrase("View match","Voir le match")):"";
+  return `${prompt}<div class="guesses mode-${mode}${challenge?" mode-partner":""}">${buttons}</div>${help}
     <div class="quiz-feedback" role="status">${answered?`<span>${correct?phrase("Correct!","Bien joué !"):phrase("Answer","Réponse")+" · "+esc(answer)}${proof}</span>
     <button class="shortcut" id="quiz-next">${phrase("Next round","Manche suivante")} ${leagueArrow}</button>`:""}</div>`;
 }
@@ -338,7 +368,7 @@ function playerQuiz(){
   return `<header><h2>${funLabel("identity")}</h2><button class="shortcut" data-go="fun">${t("fun")} ${leagueArrow}</button></header>${roundHTML("identity")}`;
 }
 function funPage(){
-  return screenIntro(t("fun"),"wand")+`<div class="arcade"><div class="fun-modes">${["identity","duel","partner"].map((m,i)=>`<button data-round="${m}" aria-pressed="${m===funMode}">${ic(["user","users","ball"][i],20)} ${funLabel(m)}</button>`).join("")}</div>
+  return screenIntro(t("fun"),"wand")+`<div class="arcade"><div class="fun-modes">${["identity","duel","partner","opener","mvp","finisher"].map((m,i)=>`<button data-round="${m}" aria-pressed="${m===funMode}">${ic(["user","users","ball","boot","star","trophy"][i],20)} ${funLabel(m)}</button>`).join("")}</div>
     <section class="panel quiz"><header><h2>${funLabel(funMode)}</h2><small>JFL QUIZ</small></header>${roundHTML(funMode)}</section>
     <div class="fun-score">${[[phrase("Correct","Réussites"),wins+"/"+attempts],[phrase("Streak","Série"),streak],[phrase("Best streak","Record"),best]].map(([l,v])=>`<span>${l}<b>${v}</b></span>`).join("")}</div></div>`;
 }

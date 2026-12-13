@@ -1351,7 +1351,7 @@ function syncRoute(){
  const hash=fragment.match(/^(match|player|group|games)\//)?fragment:route?(route[1]==="page"?route[2]:route[1]+"/"+route[2]):fragment;
  if(hash==="submit"){tab="games";history.replaceState({tab},"",previewURL("page","games"));return}
  if(hash.startsWith("group/")){selectedGroup=routePart(hash.slice(6));tab="group"}
- else if(hash.startsWith("games/")){fixtureScope="all";matchType=routePart(hash.slice(6));if(!["scrimmage","vs"].includes(matchType))matchType="all";matchDate="";matchPlayerFilter="";tab="games"}
+ else if(hash.startsWith("games/")){fixtureSeason="";fixtureScope="all";matchType=routePart(hash.slice(6));if(!["scrimmage","vs"].includes(matchType))matchType="all";matchDate="";matchPlayerFilter="";tab="games"}
  else if(shareableTabs.has(hash)){tab=hash;PSEL=null}
  else if(hash.startsWith("player/")){try{PSEL=decodeURIComponent(hash.slice(7))}catch{PSEL=hash.slice(7)}tab="players";profilePane="overview";resetLog()}
  else if(hash.startsWith("match/")){selectedGame=hash.slice(6);try{selectedGame=decodeURIComponent(selectedGame)}catch{}tab="match"}
@@ -1364,15 +1364,17 @@ function syncRoute(){
 }
 document.addEventListener("toggle",event=>{
  const el=event.target;if(!el.isConnected||!el.matches("details[data-expanded-game]"))return;
- const expanded=el.classList.contains("events")?expandedTimelines:expandedGames;
+ const timeline=el.classList.contains("events");
+ const expanded=timeline?timelineOverrides:expandedGames;
+ if(el.open!==(timeline&&showTimelines))expanded.add(el.dataset.expandedGame);
+ else expanded.delete(el.dataset.expandedGame);
  if(el.open){
-   expanded.add(el.dataset.expandedGame);
    const container=el.querySelector("div");
    if(!container.hasChildNodes()){
      const game=S.games.find(g=>String(g.id)===el.dataset.expandedGame);
-     if(game)container.innerHTML=expanded===expandedTimelines?tlHTML(game):teamsBox(game);
+     if(game)container.innerHTML=timeline?tlHTML(game):teamsBox(game);
    }
- }else expanded.delete(el.dataset.expandedGame);
+ }
 },true);
 function rememberView(){
  const url=tab==="match"?"#match/"+encodeURIComponent(selectedGame):tab==="players"&&PSEL?"#player/"+encodeURIComponent(nk(PSEL)):tab==="group"?"#group/"+encodeURIComponent(selectedGroup):tab==="manager"?"#manager":appRoot.href;
@@ -1387,7 +1389,10 @@ function rememberView(){
 }
 window.addEventListener("hashchange",()=>{syncRoute();render();window.scrollTo(0,0)});
 window.addEventListener("popstate",()=>{syncRoute();render()});
-const expandedGames=new Set(),expandedTimelines=new Set();
+const expandedGames=new Set(),timelineOverrides=new Set();
+let fixtureSeason="",showTimelines=false;
+try{showTimelines=localStorage.getItem("jfl_all_timelines")==="1"}catch{}
+const timelineOpen=g=>showTimelines!==timelineOverrides.has(String(g.id));
 let matchType="all",matchDate="",matchPlayerFilter="";
 function matchContributors(game){
  const names=new Map();
@@ -1408,8 +1413,13 @@ function matchContributors(game){
  return names;
 }
 function matchArchive(){
+ if(fixtureSeason&&fixtureSeason!=="legacy"&&!seasonBy(fixtureSeason))fixtureSeason="";
+ const season=seasonBy(fixtureSeason);
+ const extras=S.games.some(g=>!seasonOf(g.date))?[{id:"legacy",name:seasonLabel("legacy")}]:[];
+ const seasonField='<label>'+phrase("Season","Saison")+seasonSelect("fixture-season",fixtureSeason,true,extras)+'</label>';
  const players=new Map(),matches=[];
  for(const game of S.games){
+  if(!inSeason(game.date,fixtureSeason))continue;
   const contributors=matchContributors(game);
   for(const [id,name] of contributors)if(!players.has(id))players.set(id,name);
   if((fixtureScope==="all"||!!game.friendly===(fixtureScope==="friendly"))&&(!matchDate||game.date===matchDate)&&(matchType==="all"||game.type===matchType)&&
@@ -1420,12 +1430,13 @@ function matchArchive(){
   phrase("All players","Tous les joueurs")+'</option>'+playerOptions.map(([id,name])=>
    '<option value="'+esc(id)+'" '+(id===matchPlayerFilter?'selected':'')+'>'+esc(name)+'</option>').join("")+'</select></label>';
  const options=[["all",phrase("All","Tous")],["scrimmage",tyl("scrimmage")],["vs",tyl("vs")]];
- return '<section class="archive">'+fixtureFilter()+'<label>'+phrase("Match type","Type de match")+'<select id="match-type">'+options.map(([id,label])=>'<option value="'+id+'" '+(id===matchType?'selected':'')+'>'+esc(label)+'</option>').join("")+'</select></label><label>'+phrase("Match date","Date du match")+'<input id="match-date" type="date" value="'+esc(matchDate)+'"></label>'+playerSelect+((fixtureScope!=="all"||matchDate||matchPlayerFilter||matchType!=="all")?'<button class="btn ghost" id="reset-matches">'+phrase("Clear filters","Effacer les filtres")+'</button>':'')+'</section><p class="hint">'+matches.length+' '+(matches.length===1?phrase("match","match"):phrase("matches","matchs"))+'</p>'+matches.map(gameCard).join("")+(!matches.length?'<p>'+phrase("No matches for this selection.","Aucun match pour cette sélection.")+'</p>':'');
+ return fixtureTotals(matches)+'<section class="archive fixture-filters">'+seasonField+fixtureFilter()+'<label>'+phrase("Match type","Type de match")+'<select id="match-type">'+options.map(([id,label])=>'<option value="'+id+'" '+(id===matchType?'selected':'')+'>'+esc(label)+'</option>').join("")+'</select></label><label>'+phrase("Match date","Date du match")+'<input id="match-date" type="date" '+(season?'min="'+esc(season.start)+'" max="'+esc(season.end)+'"':'')+' value="'+esc(matchDate)+'"></label>'+playerSelect+((fixtureSeason||fixtureScope!=="all"||matchDate||matchPlayerFilter||matchType!=="all")?'<button class="btn ghost" id="reset-matches">'+phrase("Clear filters","Effacer les filtres")+'</button>':'')+'</section><div class="fixture-actions"><span>'+ (season?esc(season.name)+' · '+fd(season.start)+' – '+fd(season.end)+' · ':'')+matches.length+' '+(matches.length===1?phrase("match","match"):phrase("matches","matchs"))+'</span><button class="btn ghost" id="all-timelines" aria-pressed="'+showTimelines+'">'+(showTimelines?phrase("Hide all timelines","Masquer les chronologies"):phrase("Show all timelines","Afficher les chronologies"))+'</button></div>'+matches.map(gameCard).join("")+(!matches.length?'<p>'+phrase("No matches for this selection.","Aucun match pour cette sélection.")+'</p>':'');
 }
 function gamesView(){if(!loaded)return '<div class="empty">'+t("loading")+'</div>';if(!S.games.length)return '<div class="empty">'+t("nogames")+'</div>';
- var goals=0,v={w:0,d:0,l:0};S.games.forEach(function(g){var a=score(g,0),b=score(g,1);goals+=a+b;if(g.type==="vs"){if(a>b)v.w++;else if(a===b)v.d++;else v.l++}});
- return screenIntro(t("games"),"ball")+'<div class="stats league-totals"><div class="stat"><b>'+S.games.length+'</b><span class="sub">'+t("sgames")+'</span></div><div class="stat"><b>'+goals+'</b><span class="sub">'+t("sgoals")+'</span></div><div class="stat"><b>'+v.w+'-'+v.d+'-'+v.l+'</b><span class="sub">'+phrase('Interlevel <span>W‑D‑L</span>','Interniveaux <span>V‑N‑D</span>')+'</span></div></div>'+
- matchArchive()}
+ return screenIntro(t("games"),"ball")+matchArchive()}
+function fixtureTotals(matches){
+ var goals=0,v={w:0,d:0,l:0};matches.forEach(function(g){var a=score(g,0),b=score(g,1);goals+=a+b;if(g.type==="vs"){if(a>b)v.w++;else if(a===b)v.d++;else v.l++}});
+ return '<div class="stats league-totals"><div class="stat"><b>'+matches.length+'</b><span class="sub">'+t("sgames")+'</span></div><div class="stat"><b>'+goals+'</b><span class="sub">'+t("sgoals")+'</span></div><div class="stat"><b>'+v.w+'-'+v.d+'-'+v.l+'</b><span class="sub">'+phrase('Interlevel <span>W‑D‑L</span>','Interniveaux <span>V‑N‑D</span>')+'</span></div></div>'}
 /* ---------- stats table ---------- */
 function tableHTML(){var sk=(!isAdmin&&sortKey==="pts")?"g":sortKey;
  var rows=agg(apps(true).filter(e=>passesFilters({date:e.d,type:e.ty,friendly:e.friendly})),filter.startsWith("friendly")?false:(filter==="all"||filter),statsPeriod).filter(function(r){return !statPositions.size||[primaryOf(nk(r.n)),...(S.pos[nk(r.n)]?.positions||[])].some(p=>statPositions.has(p))}).map(r=>{const form=playerForm(r.n,passesFilters);return {...r,...(wideStats?cardRatings(r.n,statsCard):{}),formScore:form.mean,count:form.rated.length}}).sort(function(x,y){return (positionOrder?positionRank(x)-positionRank(y):0)||y[sk]-x[sk]||y.g-x.g||x.n.localeCompare(y.n)});
@@ -1668,8 +1679,13 @@ async function loadAll(){if(!sb)return;const firstLoad=!loaded;try{var nm=["game
  leagueSettings=Object.fromEntries(r[6].data.map(x=>[x.key,x.value]));await loadGroups();luInit();loaded=true;rerender(firstLoad)}catch(e){loaded=true;rerender(firstLoad);toast(em(e)==="PGRST125"?t("badurl"):t("cantload")+": "+em(e))}}
 /* ---------- render ---------- */
 function render(){clearInterval(chatTimer);refreshLeagueTitle();nav();var v=$("view");v.dataset.screen=tab;v.onclick=null;v.onchange=null;v.oninput=null;v.onsubmit=null;
- if(tab==="teams"){v.innerHTML=teamsPage()}else if(tab==="fun"){v.innerHTML=funPage();v.onclick=e=>{const b=e.target.closest("button");if(b)playRound(b)}}else if(tab==="home"){v.innerHTML=homeView()+groupDashboard();bindHome(v)}else if(tab==="group"){v.innerHTML=groupPage()}else if(tab==="manager"){v.innerHTML=careerDashboard();bindCareer(v)}else if(tab==="match"){v.innerHTML=detailView();if($("report-edit"))$("report-edit").onclick=editFromReport;bindChat()}else if(tab==="records"){v.innerHTML=recordsView();bindRecordBook(v)}else if(tab==="games"){v.innerHTML=gamesView();v.onchange=e=>{if(e.target.id==="fixture-scope")fixtureScope=e.target.value;else if(e.target.id==="match-date")matchDate=e.target.value;else if(e.target.id==="match-type")matchType=e.target.value;else if(e.target.id==="match-player")matchPlayerFilter=e.target.value;else return;render();$(e.target.id)?.focus()};v.onclick=function(e){var b=e.target.closest("button");if(!b||!db)return;var d=b.getAttribute("data-del"),ed=b.getAttribute("data-ed");
-  if(b.id==="reset-matches"){fixtureScope="all";matchDate="";matchType="all";matchPlayerFilter="";render();return}if(ed){S.edit=ed;tab="add";render();window.scrollTo(0,0);return}
+ if(tab==="teams"){v.innerHTML=teamsPage()}else if(tab==="fun"){v.innerHTML=funPage();v.onclick=e=>{const b=e.target.closest("button");if(b)playRound(b)}}else if(tab==="home"){v.innerHTML=homeView()+groupDashboard();bindHome(v)}else if(tab==="group"){v.innerHTML=groupPage()}else if(tab==="manager"){v.innerHTML=careerDashboard();bindCareer(v)}else if(tab==="match"){v.innerHTML=detailView();if($("report-edit"))$("report-edit").onclick=editFromReport;bindChat()}else if(tab==="records"){v.innerHTML=recordsView();bindRecordBook(v)}else if(tab==="games"){v.innerHTML=gamesView();v.onchange=e=>{if(e.target.id==="fixture-season"){fixtureSeason=e.target.value;matchDate="";matchPlayerFilter=""}else if(e.target.id==="fixture-scope")fixtureScope=e.target.value;else if(e.target.id==="match-date")matchDate=e.target.value;else if(e.target.id==="match-type")matchType=e.target.value;else if(e.target.id==="match-player")matchPlayerFilter=e.target.value;else return;render();$(e.target.id)?.focus()};v.onclick=function(e){var b=e.target.closest("button");if(!b||!db)return;var d=b.getAttribute("data-del"),ed=b.getAttribute("data-ed");
+  if(b.id==="all-timelines"){
+   showTimelines=!showTimelines;timelineOverrides.clear();
+   try{localStorage.setItem("jfl_all_timelines",showTimelines?"1":"0")}catch{}
+   render();$("all-timelines").focus({preventScroll:true});return
+  }
+  if(b.id==="reset-matches"){fixtureSeason="";fixtureScope="all";matchDate="";matchType="all";matchPlayerFilter="";render();return}if(ed){S.edit=ed;tab="add";render();window.scrollTo(0,0);return}
   if(d)arm(b,function(){db.doc("games/"+d).delete().catch(fail)})}}
  else if(tab==="leaders"){v.innerHTML=leadersView();$("stat-cols").onclick=()=>{wideStats=!wideStats;if(!wideStats&&["ov",...ATT].includes(sortKey))sortKey="ga";render()};$("flt").value=filter;$("flt").onchange=function(){filter=gv("flt");if(filter.startsWith("friendly")&&sortKey==="pts")sortKey="ga";$("tbl").innerHTML=tableHTML()};$("sq").oninput=function(){q=gv("sq");$("tbl").innerHTML=tableHTML()};
   $("tbl").onkeydown=e=>{const h=e.target.closest("th[data-s]");if(h&&["Enter"," "].includes(e.key)){e.preventDefault();h.click();$("tbl").querySelector('th[data-s="'+sortKey+'"]')?.focus()}};

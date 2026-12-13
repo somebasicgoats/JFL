@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const app=vm.createContext({
   document:{addEventListener(){}},nk:x=>x.trim().toLowerCase(),teamLabel:t=>t.label,
-  isNA:n=>n==="n/a",score:(g,i)=>g.teams[i].players.reduce((n,p)=>n+p.g,0),
+  isNA:n=>n.trim().toLowerCase()==="n/a",score:(g,i)=>g.teams[i].players.reduce((n,p)=>n+p.g,0),
   apps:()=>[],agg:()=>Array.from({length:10},(_,i)=>({n:"P"+i,g:i,a:1,ga:i+1,c:0}))
 });
 vm.runInContext(readFileSync(new URL("../assets/extras.js",import.meta.url),"utf8"),app);
@@ -75,4 +75,21 @@ test("Custom colors validate hex and calculate contrast",()=>{
  assert(validColor("#0af4C1"));
  assert(!validColor("red"));
  assert.equal(app.contrast("#000000","#FFFFFF"),21);
+});
+test("Match challenges use reported players and skip ambiguous scoring leaders",()=>{
+ const fixture={id:3,motm:"C",teams:[{players:[{n:"A",g:2},{n:"B",g:1}]},team("FC","C",1)],
+   events:[{s:"B"},{s:"C"},{s:"A"},{s:"A"}]};
+ app.S={games:[{...fixture,friendly:true},fixture]};
+ app.goalSequence=g=>g.events;
+ try{
+   for(const [mode,name] of [["mvp","C"],["opener","B"],["finisher","A"]]){
+     const q=app.newRound(mode);
+     assert.equal(q.g,fixture);
+     assert.equal(q.answer,name);
+     assert.equal(new Set(q.options).size,3);
+   }
+   fixture.teams[0].players[0].g=1;
+   assert.equal(app.newRound("finisher"),undefined);
+   assert.equal(app.newRound("opener"),undefined);
+ }finally{app.S={games}}
 });
