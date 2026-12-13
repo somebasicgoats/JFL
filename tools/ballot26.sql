@@ -20,8 +20,8 @@ values
 ('playmaker',1,'[]'),
 ('fairplay',3,'[]'),
 ('performance',5,'[]'),
-('match',5,'[]'),
-('goal',5,'[]');
+('match',3,'[]'),
+('goal',3,'[]');
 
 create function public.jfl_ballot26() returns jsonb language sql stable security definer set search_path='' as $$
  select jsonb_build_object('window',(now() at time zone 'America/Toronto')::date between date '2026-12-12' and date '2026-12-24',

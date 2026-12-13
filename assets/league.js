@@ -75,8 +75,8 @@ const trophies={
   playmaker:["Top assist provider","Meilleur passeur",1],
   fairplay:["Fair play award","Joueur le plus fair-play",3],
   performance:["Performance of the season","Meilleure performance",5],
-  match:["Match of the season","Meilleur match",5],
-  goal:["Goal of the season","Meilleur but",5],
+  match:["Match of the season","Meilleur match",3],
+  goal:["Goal of the season","Meilleur but",3],
   xi:["Team of the season","XI type de la saison"]
 };
 let awardType="all";
@@ -89,8 +89,8 @@ function ceremonyView(){
     let detail=phrase(n+" nominees",n+" nominés");
     if(key==="scorer")detail=phrase("Goals","Buts");
     if(key==="playmaker")detail=phrase("1 winner","1 gagnant");
-    if(key==="match")detail=phrase("5 nominated matches","5 matchs nominés");
-    if(["performance","goal"].includes(key))detail="5 nominations";
+    if(key==="match")detail=phrase(n+" nominated matches",n+" matchs nominés");
+    if(["performance","goal"].includes(key))detail=n+" nominations";
     if(key==="xi")detail=phrase("Teams A & B","Équipes A et B");
     return `<li><b>${String(index+1).padStart(2,"0")}</b><strong>${awardName(key)}</strong><span>${detail}</span></li>`;
   }).join("");
