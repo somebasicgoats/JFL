@@ -138,26 +138,21 @@ function goalSequence(g){
 function winningComeback(g,goals){
   if(goals[0]===goals[1])return null;
   const winner=goals[0]>goals[1]?0:1,seen=[0,0];
-  let value=0,low="",run=0,start="",end="";
+  let value=0,low="";
   for(const event of goalSequence(g)){
     if(![0,1].includes(event.t))return null;
-    const team=event.og?1-event.t:event.t;
-    if(team!==winner)run=0;
-    else if(run||seen[winner]<seen[1-winner]){
-      if(!run)start=seen[winner]+"–"+seen[1-winner];
-      run++;
-    }
-    seen[team]++;
-    if(run>value){value=run;low=start;end=seen[winner]+"–"+seen[1-winner]}
+    seen[event.og?1-event.t:event.t]++;
+    const deficit=seen[1-winner]-seen[winner];
+    if(deficit>value){value=deficit;low=seen[winner]+"–"+seen[1-winner]}
   }
   if(!value||seen.some((n,i)=>n!==goals[i]))return null;
-  return {g,value,winner,low,end,final:goals[winner]+"–"+goals[1-winner]};
+  return {g,value,winner,low,final:goals[winner]+"–"+goals[1-winner]};
 }
 function comebackPanel(rows){
   if(recordOrder==="best")rows.sort((a,b)=>b.value-a.value);
   return `<section class="card"><h2>${phrase("Biggest comebacks","Plus grandes remontées")}</h2>
-    <p class="hint">${phrase("Longest unanswered run started while trailing in a win. Untimed goals follow entry order.","Plus longue série de buts sans réponse amorcée en étant mené, dans un match gagné. Sans minutes, on suit l’ordre de saisie.")}</p>
-    <ul>${rows.map(({g,value,winner,low,end})=>`<li class="recovery"><div><strong>${esc(teamLabel(g.teams[winner]))}</strong> · ${value} ${value===1?phrase("goal","but"):phrase("straight goals","buts de suite")}<br>${matchLink(g)}</div><b>${low} → ${end}</b></li>`).join("")}</ul>
+    <p class="hint">${phrase("Largest deficit before winning. Untimed goals follow entry order. Only complete sequences count.","Plus grand retard avant la victoire. Sans minutes, on suit l’ordre de saisie. Seules les séquences complètes comptent.")}</p>
+    <ul>${rows.map(({g,value,winner,low,final})=>`<li class="recovery"><div><strong>${esc(teamLabel(g.teams[winner]))}</strong> · ${value} ${value===1?phrase("goal","but"):t("goals").toLowerCase()}<br>${matchLink(g)}</div><b>${low} → ${final}</b></li>`).join("")}</ul>
     ${rows.length?"":phrase("No comeback wins for these filters.","Aucune remontée victorieuse pour ces filtres.")}</section>`;
 }
 function gameCard(g){

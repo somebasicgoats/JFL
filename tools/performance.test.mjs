@@ -14,12 +14,17 @@ for(const file of ["performance","manager","motion"]){
 test("Untimed goals preserve entry order and comebacks require a complete win",()=>{
   const g={events:[{t:0,og:1},{t:1},{t:0},{t:0},{t:0}]};
   const row=app.winningComeback(g,[3,2]);
-  assert.equal(row.value,3);
+  assert.equal(row.value,2);
   assert.equal(row.low,"0–2");
   assert.equal(row.final,"3–2");
   assert.equal(app.winningComeback(g,[4,2]),null);
   assert.equal(app.winningComeback(g,[2,2]),null);
   assert.equal(app.winningComeback({events:[{t:0},{t:1},{t:0}]},[2,1]),null);
+});
+test("November 30 counts the two-goal deficit, even with four unanswered goals",()=>{
+  const g={events:[1,1,0,0,0,0].map(t=>({t}))};
+  const row=app.winningComeback(g,[4,2]);
+  assert.deepEqual([row.value,row.low,row.final],[2,"0–2","4–2"]);
 });
 test("Sort fully timed goals only, without mutating the report",()=>{
   const g={events:[{t:1,m:5},{t:0,m:1},{t:1,m:10}]};
@@ -27,13 +32,6 @@ test("Sort fully timed goals only, without mutating the report",()=>{
   assert.equal(g.events[0].t,1);
   g.events[0].m=null;
   assert.equal(app.winningComeback(g,[1,2]),null);
-});
-test("Nov 30 counts four straight goals, and opposition goals break a run",()=>{
-  const run=(seq,score)=>app.winningComeback({events:[...seq].map(t=>({t:+t}))},score);
-  const r=run("110000",[4,2]);
-  assert.deepEqual([r.value,r.low,r.end],[4,"0–2","4–2"]);
-  assert.equal(run("11010000",[5,3]).value,4);
-  assert.equal(run("10010000",[6,2]).value,2);
 });
 test("Award lines distinguish absent players from recorded zero contributions",()=>{
   const game={teams:[{players:[]},{players:[{n:"forward",g:0,a:0}]}]};
