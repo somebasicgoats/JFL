@@ -279,3 +279,55 @@ function bindHome(view){
     playRound(b);
   };
 }
+
+// Move the horizontal section list without moving the page or changing sections.
+function revealSection(rail,button=rail.querySelector(".on")){
+  if(!button)return;
+  const frame=rail.getBoundingClientRect(),item=button.getBoundingClientRect();
+  if(item.left<frame.left+10)rail.scrollLeft+=item.left-frame.left-10;
+  else if(item.right>frame.right-10)rail.scrollLeft+=item.right-frame.right+10;
+}
+function bindSectionRail(rail,offset){
+  const prev=$("nav-prev"),next=$("nav-next");
+  rail.setAttribute("aria-label",phrase("Site sections","Sections du site"));
+  rail.querySelector(".on")?.setAttribute("aria-current","page");
+  prev.setAttribute("aria-label",phrase("Scroll left","Défiler vers la gauche"));
+  next.setAttribute("aria-label",phrase("Scroll right","Défiler vers la droite"));
+  prev.innerHTML=next.innerHTML=ic("chevl",19);
+  const update=()=>{
+    const max=rail.scrollWidth-rail.clientWidth;
+    prev.disabled=rail.scrollLeft<=1;
+    next.disabled=rail.scrollLeft>=max-1;
+    rail.style.setProperty("--fade-left",prev.disabled?"0px":"16px");
+    rail.style.setProperty("--fade-right",next.disabled?"0px":"16px");
+  };
+  if(!rail.dataset.bound){
+    rail.dataset.bound="1";
+    rail.addEventListener("scroll",update,{passive:true});
+    rail.addEventListener("wheel",e=>{
+      if(e.ctrlKey||e.shiftKey||!e.deltaY||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
+      if(e.deltaY>0?next.disabled:prev.disabled)return;
+      e.preventDefault();
+      rail.scrollLeft+=e.deltaY*(e.deltaMode===1?24:1);
+    },{passive:false});
+    rail.onkeydown=e=>{
+      const b=e.target.closest("button");if(!b)return;
+      const target={ArrowLeft:b.previousElementSibling,ArrowRight:b.nextElementSibling,Home:rail.firstElementChild,End:rail.lastElementChild}[e.key];
+      if(!target)return;
+      e.preventDefault();target.focus({preventScroll:true});revealSection(rail,target);
+    };
+    const page=direction=>{
+      const frame=rail.getBoundingClientRect(),items=[...rail.children].map(el=>el.getBoundingClientRect());
+      const item=direction>0?items.find(r=>r.right>frame.right-12):items.reverse().find(r=>r.left<frame.left+12);
+      const shift=item?(direction>0?item.left-frame.left-10:item.right-frame.right+10):0;
+      rail.scrollBy({left:Math.abs(shift)>30?shift:direction*frame.width*.75,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    };
+    prev.onclick=()=>page(-1);next.onclick=()=>page(1);
+    new ResizeObserver(()=>{revealSection(rail);update()}).observe(rail);
+    document.fonts.ready.then(()=>{revealSection(rail);update()});
+  }
+  rail.scrollLeft=offset;
+  const key=tab+"-"+LANG+"-"+isAdmin;
+  if(rail.dataset.active!==key){rail.dataset.active=key;revealSection(rail)}
+  update();
+}
