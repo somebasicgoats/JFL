@@ -36,18 +36,20 @@ async function mountBallot(view){
  function draw(msg=""){
   const c=current(),admin=data.admin&&!preview,draft=c.phase==="draft",direct=c.slots===1,complete=c.entries.length===c.slots;
   const open=c.phase==="open",paused=c.phase==="paused",canVote=open&&data.window&&ME&&!preview;
+  const player=c.category==="player",ranked=player&&(!draft||preview&&complete);
   const active=data.categories.filter(x=>x.phase==="open"||x.phase==="paused");
   const total=Object.values(c.counts||{}).reduce((n,v)=>n+v,0);
   const nav=data.categories.map(x=>`<button type="button" data-cat26="${x.category}" aria-pressed="${x===c}">${awardName(x.category)}<small class="${x.phase}">${state(x)}</small></button>`).join("");
   let controls="";
   if(admin){
+   if(player&&draft)controls+=nominationControls26(c,button);
    if(draft&&!complete)controls+=editor(c);
    if(complete&&!direct&&data.window&&(draft||paused))controls+=button("open",l("Open voting","Ouvrir le vote"),"",false);
    if(open)controls+=button("pause",l("Close voting","Fermer le vote"));
    if(paused&&!total)controls+=button("draft",l("Edit list","Modifier la liste"));
-   if(!draft&&!direct)controls+=`<strong>${total} ${l("votes","voix")}</strong>`;
+   if(!draft&&!direct)controls+=`<strong>${total} ${player?l("ballots","bulletins"):l("votes","voix")}</strong>`;
   }
-  const rows=c.entries.map((e,i)=>{
+  const rows=ranked?"":c.entries.map((e,i)=>{
    const match=S.games.find(g=>String(g.id)===e.match);
    const chosen=c.mine===i,win=c.winner===i,count=c.counts?.[i]||0;
    return `<li class="${win||chosen?"picked":""}">
@@ -55,7 +57,7 @@ async function mountBallot(view){
     <div class="candidate26">${e.player?`<strong>${esc(fullName(e.player))}</strong>`:""}${match?matchLink(match):""}${match&&e.player?`<span class="award-line">${esc(awardPerformance(match,e.player))}</span>`:""}${e.note?`<span>${esc(e.note)}</span>`:""}
     ${admin&&!draft&&!direct?`<small>${count} ${l("votes","voix")} · ${total?Math.round(100*count/total):0}%</small><meter value="${count}" max="${total||1}"></meter>`:""}</div>
     ${win?ic("trophy",22):""}${chosen?`<b>✓ ${l("My vote","Mon vote")}</b>`:canVote?button("vote",l("Vote","Voter"),i):preview&&!direct?`<button class="btn ghost" disabled>${l("Vote","Voter")}</button>`:""}
-    ${admin&&draft?button("remove",l("Remove","Retirer"),i):""}
+    ${admin&&draft&&c.source!=="points"?button("remove",l("Remove","Retirer"),i):""}
     ${admin&&(paused||direct&&draft)?button("publish",l("Publish","Publier"),i,false):""}
    </li>`;
   }).join("");
@@ -66,9 +68,9 @@ async function mountBallot(view){
    <div class="b26grid"><div class=rail26>${nav}<button data-switch="awards" data-value="season-awards">XI · A & B ↗</button></div>
    <div class="card"><small>${direct?l("STATISTICAL AWARD","PRIX STATISTIQUE"):state(c)}</small><h2>${awardName(c.category)}</h2>
    ${["defender","goalkeeper"].includes(c.category)?`<p>${l("Must have played most matches in this position.","Il faut avoir joué la majorité de ses matchs à ce poste.")}</p>`:""}
-   <p>${preview?l("Preview only. No votes are recorded.","Aperçu seulement. Aucun vote ne sera enregistré."):draft&&!admin?l("The league has not released this list yet.","La ligue n’a pas encore dévoilé cette liste."):direct?l("No vote for this award.","Ce prix est attribué sans vote."):draft?l("Private draft. Opening voting locks the list.","Brouillon privé. L’ouverture du vote verrouille la liste."):open&&data.window?ME?l("One choice per account. Vote again to change it.","Un choix par compte. Vote de nouveau pour le modifier."):`<button class="btn" data-go="acct">${l("Sign in to vote","Se connecter pour voter")}</button>`:state(c)}</p>
+   <p>${preview?l("Preview only. No votes are recorded.","Aperçu seulement. Aucun vote ne sera enregistré."):draft&&!admin?l("The league has not released this list yet.","La ligue n’a pas encore dévoilé cette liste."):direct?l("No vote for this award.","Ce prix est attribué sans vote."):draft?l("Private draft. Opening voting locks the list.","Brouillon privé. L’ouverture du vote verrouille la liste."):open&&data.window?ME?player?l("One ranking per account. You can edit it until voting closes.","Un classement par compte, modifiable jusqu’à la fermeture."):l("One choice per account. Vote again to change it.","Un choix par compte. Vote de nouveau pour le modifier."):`<button class="btn" data-go="acct">${l("Sign in to vote","Se connecter pour voter")}</button>`:state(c)}</p>
    <div class="controls26">${controls}</div><div role="status">${esc(msg)}</div>
-   <ul>${rows}</ul></div></div>`;
+   ${ranked?rankSection26(c,button,{admin,preview,canVote}):`<ul>${rows}</ul>`}</div></div>`;
   const rail=root.querySelector(".rail26"),item=rail.querySelector('[aria-pressed="true"]');
   rail.scrollLeft=item.offsetLeft-rail.offsetLeft-8;
   const form=root.querySelector("form");
@@ -84,11 +86,13 @@ async function mountBallot(view){
   const c=current(),entry=c.entries[idx];
   const label=entry?[entry.player&&fullName(entry.player),entry.match&&root.querySelectorAll("li")[idx].querySelector("a")?.textContent,entry.note].filter(Boolean).join(" · "):"";
   const question={
+   points:l("Use this Ballon d’Or top 20? The manual list will be kept.","Utiliser ce top 20 du Ballon d’Or ? La liste manuelle sera conservée."),
+   manual:l("Restore your manual nominations?","Reprendre ta liste manuelle de nominés ?"),
    remove:l("Remove this nomination?","Retirer cette nomination ?"),
    open:l("Show the list and open voting?","Dévoiler cette liste et ouvrir le vote ?"),
    pause:l("Close voting?","Fermer le vote ?"),
    publish:l("Publish this winner permanently?","Publier définitivement ce lauréat ?"),
-   vote:l("Confirm your vote?","Confirmer ton vote ?")
+   vote:c.category==="player"?l("Save all 20 positions? This replaces your previous ranking.","Enregistrer les 20 positions ? Ce bulletin remplace ton classement précédent."):l("Confirm your vote?","Confirmer ton vote ?")
   }[act];
   if(question&&!confirm([awardName(c.category),label,question].filter(Boolean).join("\n")))return;
   if(act==="remove"){entries_in=c.entries.filter((_,i)=>i!==idx);act="save"}
@@ -97,11 +101,14 @@ async function mountBallot(view){
   try{
    const {error}=await sb.rpc("jfl_action26",{act,cat:c.category,rev:c.revision,idx,entries_in});
    if(error){
-    const msg={duplicate:l("Already nominated.","Déjà nommé."),closed:l("Voting is closed.","Le vote est fermé."),stale:l("List changed. Refresh first.","Liste modifiée. Actualise le bulletin."),note:l("Describe the goal.","Décris le but.")}[error.message]||dataError(error);
-    toast(msg);return;
+    const msg={ranking:l("Rank every nominee once.","Classe chaque nominé une seule fois."),leader:l("Only a leader can be published.","Seul un joueur en tête peut être publié."),duplicate:l("Already nominated.","Déjà nommé."),closed:l("Voting is closed.","Le vote est fermé."),stale:l("List changed. Refresh first.","Liste modifiée. Actualise le bulletin."),note:l("Describe the goal.","Décris le but.")}[error.message]||dataError(error);
+    const status=document.querySelector('.rank-modal [role="status"]');
+    if(status)status.textContent=msg;else toast(msg);
+    return false;
    }
    if(act==="publish")await loadAll();
    await refresh(act==="vote"?l("Vote saved","Vote enregistré"):l("Saved","Enregistré"));
+   return true;
   }finally{busy=false;root.removeAttribute("aria-busy")}
  }
  root.onclick=e=>{
@@ -109,6 +116,8 @@ async function mountBallot(view){
   if(!b||busy)return;
   if(b.dataset.cat26){ballotCategory=b.dataset.cat26;draw();return}
   const a=b.dataset.action26;
+  if(a==="points")return act("points",null,pointsNominees26().map(({player})=>({player})));
+  if(a==="sort")return rankingDialog26(current(),preview,order=>act("vote",null,order));
   if(a==="refresh")return refresh();
   if(a==="preview"){preview=!preview;draw();return}
   if(a)act(a,b.dataset.i===""?null:Number(b.dataset.i));
