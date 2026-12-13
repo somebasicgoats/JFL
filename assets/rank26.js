@@ -20,7 +20,7 @@ function nominationControls26(c,button){
 }
 
 function rankSection26(c,button,{canVote,preview,admin}){
-  const l=phrase,results=preview?null:c.results,published=c.phase==="published",mine=preview?null:c.ranking;
+  const l=phrase,results=c.phase==="published"||admin&&!preview?c.results:null,published=c.phase==="published",mine=preview?null:c.ranking;
   const start=preview||canVote;
   const rules=l("Rank all "+c.slots+" nominees. First place earns "+c.slots+" points, down to 1 point for last place.","Classe les "+c.slots+" nominés. Le premier reçoit "+c.slots+" points, jusqu’à 1 point pour le dernier.");
   const ties=l("Ties are broken by first-place votes. If still tied for first, the league decides.","En cas d’égalité, le nombre de premières places départage les joueurs. Si la tête du classement reste à égalité, la ligue tranche.");
@@ -35,7 +35,7 @@ function rankSection26(c,button,{canVote,preview,admin}){
       const name=c.entries[i].player,win=c.winner===i;
       return `<li class="${win?"picked":""}"><b>${place}</b>${leaguePortrait(name)}
         <div class="candidate26"><strong>${esc(fullName(name))} ${win?ic("trophy",18):""}</strong><span>${l("First-place votes","Premières places")} · ${firsts}</span></div>
-        <b>${points} pts</b>${admin&&c.phase==="paused"&&place===1&&points?button("publish",l("Publish","Publier"),i,false):""}</li>`;
+        <b>${points} pts</b>${admin&&c.phase==="paused"&&place===1&&points?button("publish",l("Reveal","Dévoiler"),i,false):""}</li>`;
     }).join("")}</ul></section>`:"";
   return `<div class="rank-intro"><p>${rules} ${results?"":ties}</p>
     ${start?button("sort",preview?l("Try ranking","Tester le classement"):mine?l("Edit my ranking","Modifier mon classement"):l("Rank the "+c.slots+" nominees","Classer les "+c.slots+" nominés"),"",false):""}

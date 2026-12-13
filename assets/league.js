@@ -230,8 +230,26 @@ function recentPanel(){
     <time>${esc(fd(g.date))}</time><span>${esc(teamLabel(g.teams[0]))}</span>${crest(g.teams[0],0)}
     <b>${score(g,0)} – ${score(g,1)}</b>${crest(g.teams[1],1)}<span>${esc(teamLabel(g.teams[1]))}</span></a></li>`).join("")}</ul>`;
 }
+function winners26(){
+  const season="60ba3869-6e74-4005-8567-e0871d4759b3";
+  // Only the publication action creates a public honour record.
+  const winners=Object.keys(trophies).map(key=>leagueSettings["honour:"+season+":"+key]).filter(Boolean);
+  if(!winners.length)return "";
+  const cards=winners.map(a=>{
+    const game=S.games.find(g=>String(g.id)===a.match);
+    const title=a.player?fullName(a.player):game?game.teams.map(team=>teamLabel(team)).join(" vs "):awardName(a.category);
+    return `<button class="award26" data-go="stats" data-result26="${esc(a.category)}">
+      <span class="medal26">${a.player?leaguePortrait(a.player):ic("trophy",32)}</span>
+      <span class="title26"><small>${awardName(a.category)}</small><strong>${esc(title)}</strong>
+      ${game?`<span>${esc(fd(game.date))} · ${score(game,0)} – ${score(game,1)}</span>`:""}
+      ${a.note?`<span>${esc(a.note)}</span>`:""}</span>${leagueArrow}</button>`;
+  }).join("");
+  return `<section class="winners26"><header>${ic("trophy",30)}<div><small>JFL &nbsp; / &nbsp; 2026</small>
+    <h2>${phrase("Season winners","Lauréats de la saison")}</h2></div></header>
+    <div class="gallery26">${cards}</div></section>`;
+}
 function homeView(){
-  return stadium()+managerInvite()+`<div class="league-grid">
+  return stadium()+winners26()+managerInvite()+`<div class="league-grid">
     <section class="panel spotlight">${matchSpotlight()}</section>
     <section class="panel rankings">${ranksPanel()}</section>
     <section class="panel recent">${recentPanel()}</section>
@@ -282,6 +300,7 @@ function bindHome(view){
   view.onclick=e=>{
     const b=e.target.closest("button");if(!b)return;
     if(b.id==="spin-toggle"){rotationPaused=!rotationPaused;spinState()}
+    if(b.dataset.result26){ballotCategory=b.dataset.result26;awardsPane="ballot"}
     if(b.id==="go-ceremony")awardsPane="ceremony";
     if(b.dataset.go==="leaders")sortKey=leaderMetric;
     if(b.dataset.rank){

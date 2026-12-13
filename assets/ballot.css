@@ -83,3 +83,20 @@ dialog.rank-modal[open]{display:flex;flex-direction:column;height:min(90dvh,810p
  .rank-modal .btn{padding:10px;font-size:13px}
  .pick26 input{font-size:16px}
 }
+.privacy26{padding:12px 15px;margin:12px 0;border-left:3px solid var(--ac);background:#ffca4010;line-height:1.55;font-size:14px}
+.won26,.winners26 header{display:flex;align-items:center;gap:10px;color:#ffd779}
+.winners26{background:radial-gradient(ellipse at 0 0,#60461f66,transparent 65%),linear-gradient(125deg,#191916,#0e1014);border-radius:18px;border:1px solid #e6bc614f;padding:clamp(14px,2vw,26px);margin:20px 0;color:#fff}
+.winners26 header{margin-bottom:17px;gap:14px}
+.winners26 h2{font-size:clamp(20px,3vw,28px);color:#fff7e6;margin:3px 0 0;padding:0;border:0}
+.winners26 h2:before{display:none}
+.winners26 small{font:700 12px/1.4 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffda85}
+.gallery26{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+.award26{display:flex;align-items:center;gap:15px;border:1px solid #ffd99242;border-radius:14px;background:linear-gradient(115deg,#ffcf6618,transparent 75%),#151619;padding:16px;text-align:left;color:#fff;cursor:pointer;transition:border-color .2s}
+.award26:hover,.award26:focus-visible{border-color:#ffd779;background-color:#26221b}
+.award26>svg{margin-left:auto;flex:none;color:#ffda85}
+.medal26,.medal26 .portrait{position:relative;display:grid;place-items:center;border-radius:50%;overflow:hidden;width:78px;height:78px;flex:none;color:#ffd779;background:#28231a}
+.medal26{border:2px solid #f5cd77;box-shadow:0 0 0 4px #fcc74b12}
+.medal26 .portrait{width:100%;height:100%}
+.title26{display:grid;gap:4px;overflow-wrap:anywhere;font:500 13px/1.4 Inter,sans-serif;color:#ddd}
+.title26 strong{font-size:clamp(17px,2vw,22px);line-height:1.18;color:white;letter-spacing:-.03em}
+@media(max-width:530px){.award26{gap:10px;padding:13px}.medal26{width:58px;height:58px}.title26 small{font-size:10px}.award26>svg{width:15px}}
