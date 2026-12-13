@@ -1,0 +1,34 @@
+.ballot26{margin-top:16px;--line26:#8796ac40;--muted26:#aebcd0}
+.ballot26[aria-busy]{opacity:.65;pointer-events:none}
+.b26head,.controls26,.ballot26 form,.ballot26 li{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.b26head{padding:24px;border-radius:16px;background:linear-gradient(115deg,#272117,#10141a 65%);border:1px solid var(--line26);margin-bottom:14px}
+.b26head>div{margin-right:auto}
+.ballot26 h2{margin:6px 0;padding:0;border:0}
+.ballot26 small{color:var(--ac);font-size:12px;font-weight:700;letter-spacing:.05em}
+.b26grid{display:grid;grid-template-columns:minmax(260px,29%) minmax(0,1fr);align-items:start;gap:14px}
+.b26grid .rail26{display:flex;position:relative;flex-direction:column;gap:4px}
+.b26grid .rail26 button{background:#12161b;color:#edf0f5;font:inherit;font-size:14px;text-align:left;border:1px solid transparent;border-radius:9px;padding:13px;display:flex;gap:10px;justify-content:space-between;cursor:pointer;align-items:center}
+.b26grid .rail26 small{white-space:nowrap;color:var(--muted26)}
+.b26grid .rail26 .open,.ballot26 [role=status]{color:#76e5ae}
+.b26grid .rail26 button[aria-pressed=true],.b26grid .rail26 button:hover,.ballot26 li.picked{border-color:var(--ac);background:#ffca4012}
+.ballot26 p{color:var(--muted26);font-size:14px;line-height:1.5}
+.ballot26 form{flex:1;min-width:0}
+.ballot26 form>*{min-width:0;max-width:100%;flex:1 1 190px}
+.ballot26 form button{flex:0 0 auto}
+.ballot26 ul{margin:14px 0 0;padding:0}
+.ballot26 li{padding:12px 6px;border:1px solid transparent;border-top-color:var(--line26);justify-content:flex-start}
+.ballot26 .portrait{position:relative;width:44px;height:44px;display:grid;place-items:center;background:#28303a;border-radius:50%;overflow:hidden}
+.ballot26 .portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.candidate26{display:grid;gap:4px;flex:1 1 105px;overflow-wrap:anywhere;font-size:15px}
+.candidate26 meter{width:100%;max-width:260px}
+.ballot26 li b,.ballot26 li>svg{color:var(--ac)}
+.ballot26 [role=status]:not(:empty){padding:10px 0}
+.ceremony header .btn{margin:16px 0 0}
+@media(max-width:760px){
+ .b26grid{display:block}
+ .b26grid .rail26{flex-direction:row;overflow:auto;padding-bottom:10px}
+ .b26grid .rail26 button{flex:none;align-items:flex-start;flex-direction:column;gap:5px}
+ .b26head{padding:16px}
+ .ballot26 li{gap:8px;padding:10px 2px}
+ .ballot26 .btn{padding:10px;font-size:13px}
+}

@@ -97,7 +97,7 @@ function ceremonyView(){
   return `<section class="ceremony">
     <header><div class="eyebrow">${ic("trophy",20)} JFL · ${phrase("December 29, 2026","29 décembre 2026")}</div>
     <h1>${phrase("JFL Awards","Lauréats JFL")} <em>2026</em></h1>
-    <p>${phrase("In person or on Discord. The league will confirm the format.","En présentiel ou sur Discord. La ligue confirmera le format.")}</p></header>
+    <p>${phrase("In person or on Discord. The league will confirm the format.","En présentiel ou sur Discord. La ligue confirmera le format.")}</p><button type="button" class="btn" data-switch="awards" data-value="ballot">${phrase("View ballot","Voir le bulletin")} →</button></header>
     <div class="timeline">
       <div>${phrase("Stats considered","Statistiques retenues")}<strong>${phrase("Aug 28 – Dec 11","28 août – 11 déc.")}</strong></div>
       <div>${phrase("Candidate announcement","Annonce des candidats")}<strong>${phrase("December 11","11 décembre")}</strong></div>
@@ -114,7 +114,7 @@ function seasonAwardsUI(){
   const saved=Object.entries(leagueSettings).filter(([k,a])=>k.startsWith("honour:")&&(!seasonFilter||a.season===seasonFilter));
   const results=saved.map(([,a])=>{
     const match=S.games.find(g=>String(g.id)===a.match);
-    const target=[a.player?playerLink(a.player):"",match?matchLink(match):"",a.squad?.map(n=>playerLink(n)).join(", ")].filter(Boolean).join(" · ");
+    const target=[a.player?playerLink(a.player):"",match?matchLink(match):"",a.note?esc(a.note):"",a.squad?.map(n=>playerLink(n)).join(", ")].filter(Boolean).join(" · ");
     return [esc(seasonLabel(a.season)),esc(awardName(a.category))+(a.side?" "+esc(a.side):""),target];
   });
   const form=isAdmin?`<form class="team-fields" data-league-form="honour">
@@ -132,7 +132,11 @@ function eligibleDate(date,season){
 function honourFields(){
   const target=$("honour-target");
   if(!target)return;
-  const category=target.closest("form").elements.category.value, season=gv("honour-season");
+  const field=target.closest("form").elements.category, season=gv("honour-season");
+  const current=season==="60ba3869-6e74-4005-8567-e0871d4759b3";
+  for(const option of field.options)option.disabled=current&&option.value!=="xi";
+  if(current)field.value="xi";
+  const category=field.value;
   const pick=field=>`<select name="${field}" required><option value="">${t("pickp")}</option>${names().map(n=>`<option>${esc(n)}</option>`).join("")}</select>`;
   const match=`<select required name="match"><option value="">${phrase("Choose match","Choisir le match")}</option>${S.games.filter(g=>eligibleDate(g.date,season)).map(g=>`<option value="${esc(g.id)}">${esc(matchLabel(g))}</option>`).join("")}</select>`;
   target.innerHTML=category==="xi"?`<select name="side"><option>A</option><option>B</option></select>`+pick("squad").repeat(11):
