@@ -138,9 +138,14 @@ function honourFields(){
   if(current)field.value="xi";
   const category=field.value;
   const pick=field=>`<select name="${field}" required><option value="">${t("pickp")}</option>${names().map(n=>`<option>${esc(n)}</option>`).join("")}</select>`;
-  const match=`<select required name="match"><option value="">${phrase("Choose match","Choisir le match")}</option>${S.games.filter(g=>eligibleDate(g.date,season)).map(g=>`<option value="${esc(g.id)}">${esc(matchLabel(g))}</option>`).join("")}</select>`;
+  const match='<select required name="match" aria-label="Match"></select><output class="award-line"></output>';
   target.innerHTML=category==="xi"?`<select name="side"><option>A</option><option>B</option></select>`+pick("squad").repeat(11):
     (category==="match"?"":pick("player"))+(["match","goal","performance"].includes(category)?match:"");
+  const form=target.closest("form");
+  form.querySelector("button.btn").disabled=false;
+  const update=()=>updateAwardMatches(form,g=>eligibleDate(g.date,season));
+  if(form.elements.player)form.elements.player.onchange=update;
+  update();
 }
 document.addEventListener("change",e=>{
   if(e.target.matches('#honour-season, #season-awards [name="category"]'))honourFields();

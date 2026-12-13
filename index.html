@@ -1262,7 +1262,7 @@ function matchBannerColors(game){
 function matchHeaderTeam(team,i){
  return '<span class="jfl-match-team">'+crest(team,i)+'<span>'+esc(teamLabel(team))+'</span></span>';
 }
-function tlHTML(g){var ev=(g.events||[]).slice().sort(function(a,b){return (a.m==null?999:a.m)-(b.m==null?999:b.m)});if(!ev.length)return '<div class="sub" style="margin-top:8px">'+t("notl")+'</div>';
+function tlHTML(g){var ev=goalSequence(g);if(!ev.length)return '<div class="sub" style="margin-top:8px">'+t("notl")+'</div>';
  var A=0,B=0;return '<ul class="tlw">'+ev.map(function(e){var ben=e.og?1-e.t:e.t;if(ben===0)A++;else B++;return '<li style="--goal:'+teamColor(g.teams[ben],ben)+'" class="'+(e.og?"og":"")+'"><span>'+(e.m!=null?'<span class="sub">'+e.m+"' </span>":"")+ic("ball",14)+' <b>'+playerLink(e.s)+'</b>'+(e.og?' <span class="badge">'+t("og")+'</span>':'')+(e.a&&!e.og?' <span class="sub">('+t("ast")+': '+playerLink(e.a)+')</span>':'')+'</span><span class="sub">'+esc(teamLabel(g.teams[ben]))+' <b style="color:var(--ac)">'+A+'–'+B+'</b></span></li>'}).join("")+'</ul>'}
 function playerLink(name,label=name){if(!name||isNA(name))return esc(label);return '<a class="pl name-link" data-pl="'+esc(name)+'" href="'+esc(previewURL("player",nk(name)))+'">'+esc(label)+'</a>'}
 function matchPlayer(name){const group=groupFor(nk(name));return playerLink(name)+posTag(nk(name))+(group?' '+groupLink(group):'')}
@@ -1313,12 +1313,8 @@ function recordsView(){
   scoring.push({g,value:score(g,0)+score(g,1)});margins.push({g,value:Math.abs(score(g,0)-score(g,1))});
   const goals=[score(g,0),score(g,1)];
   if(Math.min(...goals)===0)cleanWins.push({g,value:Math.max(...goals)});
-  if(goals[0]!==goals[1]){
-   const winner=goals[0]>goals[1]?0:1,seen=[0,0];let deficit=0;
-   const timeline=(g.events||[]).slice().sort((a,b)=>(a.m??Infinity)-(b.m??Infinity));
-   for(const e of timeline){seen[e.og?1-e.t:e.t]++;deficit=Math.max(deficit,seen[1-winner]-seen[winner])}
-   if(timeline.every(e=>e.m!=null)&&seen.every((n,i)=>n===goals[i]))comebacks.push({g,value:deficit});
-  }
+  const recovery=winningComeback(g,goals);
+  if(recovery)comebacks.push(recovery);
   for(const event of g.events||[]){
    if(event.og||!event.a||!event.s||isNA(event.a)||isNA(event.s)||nk(event.a)===nk(event.s))continue;
    const key=JSON.stringify([nk(event.a),nk(event.s)]);
@@ -1345,7 +1341,7 @@ function recordsView(){
  const pairRow=p=>'<details class="record pair"><summary><span><small class="pair-rank">#'+ranks.get(p.total)+'</small> '+playerLink(p.assist)+' '+posTag(nk(p.assist))+'</span><i>→</i><span>'+playerLink(p.scorer)+' '+posTag(nk(p.scorer))+'</span><b>× '+p.total+'</b></summary>'+breakdown(p)+'<ul>'+[...p.matches].map(([g,n])=>'<li>'+matchLink(g)+'<b>× '+n+'</b></li>').join("")+'</ul></details>';
  return screenIntro(t('records'),'boot')+'<div class="record-controls">'+recordHeader()+'</div>'+
   (loaded?"":'<p role="status">'+t("loading")+'</p>')+'<div class="records-single"'+(loaded?"":" hidden")+'>'+recordHighlights(recordGames())+performanceRecords()+'<section class="card"><h2>'+phrase("Assist partnerships","Duos passeur–buteur")+'</h2><p class="hint">'+phrase("Passer → scorer, from recorded goal timelines.","Passeur → buteur, selon les buts consignés dans la chronologie.")+
- (combined?" "+phrase("Each goal counts once. Expand a pair to see the breakdown by match type.","Chaque but compte une seule fois. Développe un duo pour voir le détail par type de match."):"")+'</p>'+list.slice(0,4).map(pairRow).join("")+(list.length>4?'<details class="record"><summary>'+phrase("All other partnerships","Tous les autres duos")+'</summary>'+list.slice(4).map(pairRow).join("")+'</details>':'')+(!list.length?t("none"):'')+'</section>'+ranked(phrase("Highest-scoring matches","Matchs les plus prolifiques"),scoring)+ranked(phrase("Largest winning margins","Plus grands écarts de victoire"),margins)+ranked(phrase("Biggest comebacks","Plus grandes remontées"),comebacks)+ranked(phrase("Biggest wins without conceding","Plus grandes victoires sans encaisser"),cleanWins)+'</div>';
+ (combined?" "+phrase("Each goal counts once. Expand a pair to see the breakdown by match type.","Chaque but compte une seule fois. Développe un duo pour voir le détail par type de match."):"")+'</p>'+list.slice(0,4).map(pairRow).join("")+(list.length>4?'<details class="record"><summary>'+phrase("All other partnerships","Tous les autres duos")+'</summary>'+list.slice(4).map(pairRow).join("")+'</details>':'')+(!list.length?t("none"):'')+'</section>'+ranked(phrase("Highest-scoring matches","Matchs les plus prolifiques"),scoring)+ranked(phrase("Largest winning margins","Plus grands écarts de victoire"),margins)+comebackPanel(comebacks)+ranked(phrase("Biggest wins without conceding","Plus grandes victoires sans encaisser"),cleanWins)+'</div>';
 }
 let selectedGame="";
 const shareableTabs=new Set(["games","teams","leaders","records","stats","news","jfl","manager","fun"]);
@@ -1368,14 +1364,15 @@ function syncRoute(){
 }
 document.addEventListener("toggle",event=>{
  const el=event.target;if(!el.isConnected||!el.matches("details[data-expanded-game]"))return;
+ const expanded=el.classList.contains("events")?expandedTimelines:expandedGames;
  if(el.open){
-   expandedGames.add(el.dataset.expandedGame);
+   expanded.add(el.dataset.expandedGame);
    const container=el.querySelector("div");
    if(!container.hasChildNodes()){
      const game=S.games.find(g=>String(g.id)===el.dataset.expandedGame);
-     if(game)container.innerHTML=teamsBox(game);
+     if(game)container.innerHTML=expanded===expandedTimelines?tlHTML(game):teamsBox(game);
    }
- }else expandedGames.delete(el.dataset.expandedGame);
+ }else expanded.delete(el.dataset.expandedGame);
 },true);
 function rememberView(){
  const url=tab==="match"?"#match/"+encodeURIComponent(selectedGame):tab==="players"&&PSEL?"#player/"+encodeURIComponent(nk(PSEL)):tab==="group"?"#group/"+encodeURIComponent(selectedGroup):tab==="manager"?"#manager":appRoot.href;
@@ -1390,7 +1387,7 @@ function rememberView(){
 }
 window.addEventListener("hashchange",()=>{syncRoute();render();window.scrollTo(0,0)});
 window.addEventListener("popstate",()=>{syncRoute();render()});
-const expandedGames=new Set();
+const expandedGames=new Set(),expandedTimelines=new Set();
 let matchType="all",matchDate="",matchPlayerFilter="";
 function matchContributors(game){
  const names=new Map();

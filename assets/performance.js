@@ -1,4 +1,39 @@
 // A score always belongs to a recorded line. Missing appearances are never inferred.
+function awardPerformance(game,name){
+  if(!name||isNA(name))return "";
+  for(const [i,tm] of game.teams.entries()){
+    const p=tm.players.find(row=>row.n&&nk(row.n)===nk(name));
+    if(!p)continue;
+    const b=score(game,1-i),rating=lineRating({p,b,tm});
+    const stats=[(+p.g||0)+phrase(" G"," B"),(+p.a||0)+phrase(" A"," PD")];
+    if(+p.c)stats.push(t("csa"));
+    else if(keeperLine(p)&&tm.players.filter(keeperLine).length===1)stats.push(b+phrase(" GA"," BC"));
+    if(game.motm&&nk(game.motm)===nk(name))stats.push("★ MVP");
+    if(rating!=null)stats.push(rating.toFixed(1)+"/10");
+    return stats.join(" · ");
+  }
+  return "";
+}
+function updateAwardMatches(form,eligible){
+  const picker=form.elements.match;
+  if(!picker)return;
+  const player=form.elements.player,waiting=player&&!player.value;
+  const options=[];
+  if(!waiting)for(const game of S.games.filter(eligible)){
+    const stats=player?awardPerformance(game,player.value):"";
+    if(player&&!stats)continue;
+    const option=new Option(matchLabel(game)+(stats?"  |  "+stats:""),game.id);
+    option.dataset.stats=stats?matchLabel(game)+"\n"+stats:"";
+    options.push(option);
+  }
+  const prompt=waiting?phrase("Choose a player first","Choisis d’abord un joueur"):options.length?phrase("Choose match","Choisir un match"):phrase("No eligible match","Aucun match admissible");
+  picker.replaceChildren(new Option(prompt,""),...options);
+  picker.disabled=!options.length;
+  form.querySelector("button.btn").disabled=picker.disabled;
+  const summary=form.querySelector(".award-line");
+  summary.textContent="";
+  picker.onchange=()=>{summary.textContent=picker.selectedOptions[0]?.dataset.stats||""};
+}
 function performanceScore(goals,assists,keeper,clean,against){
   if(keeper && !clean && !Number.isFinite(against))return null;
   const points=keeper?(clean||against===0?9.5:9-0.9*against):6+1.4*(+goals||0)+(+assists||0);
@@ -95,6 +130,31 @@ function fixtureScore(g,large=false){
   const result=score(g,0)+" – "+score(g,1);
   return `<div class="fixture-score">${club(0)}<strong>${large?result:matchLink(g,result)}</strong>${club(1)}</div>`;
 }
+// A partially timed sequence must keep its recorded order.
+function goalSequence(g){
+  const events=(g.events||[]).slice();
+  return events.every(e=>e.m!=null&&e.m!==""&&Number.isFinite(+e.m))?events.sort((a,b)=>a.m-b.m):events;
+}
+function winningComeback(g,goals){
+  if(goals[0]===goals[1])return null;
+  const winner=goals[0]>goals[1]?0:1,seen=[0,0];
+  let value=0,low="";
+  for(const event of goalSequence(g)){
+    if(![0,1].includes(event.t))return null;
+    seen[event.og?1-event.t:event.t]++;
+    const deficit=seen[1-winner]-seen[winner];
+    if(deficit>value){value=deficit;low=seen[winner]+"–"+seen[1-winner]}
+  }
+  if(!value||seen.some((n,i)=>n!==goals[i]))return null;
+  return {g,value,winner,low,final:goals[winner]+"–"+goals[1-winner]};
+}
+function comebackPanel(rows){
+  if(recordOrder==="best")rows.sort((a,b)=>b.value-a.value);
+  return `<section class="card"><h2>${phrase("Biggest comebacks","Plus grandes remontées")}</h2>
+    <p class="hint">${phrase("Largest deficit before winning. Untimed goals follow entry order. Only complete sequences count.","Plus grand retard avant la victoire. Sans minutes, on suit l’ordre de saisie. Seules les séquences complètes comptent.")}</p>
+    <ul>${rows.map(({g,value,winner,low,final})=>`<li class="recovery"><div><strong>${esc(teamLabel(g.teams[winner]))}</strong> · ${value} ${value===1?phrase("goal","but"):t("goals").toLowerCase()}<br>${matchLink(g)}</div><b>${low} → ${final}</b></li>`).join("")}</ul>
+    ${rows.length?"":phrase("No comeback wins for these filters.","Aucune remontée victorieuse pour ces filtres.")}</section>`;
+}
 function gameCard(g){
   const edit=isAdmin?`<div class="match-edit"><button class="del" aria-label="${t("editg")}" data-ed="${esc(g.id)}">${ic("edit")}</button>
     <button class="del" aria-label="${phrase("Delete","Supprimer")}" data-del="${esc(g.id)}">${ic("trash")}</button></div>`:"";
@@ -104,7 +164,9 @@ function gameCard(g){
     ${fixtureScore(g)}<div class="match-footer">${matchLink(g,phrase("Match report","Fiche du match")+" →")}</div></div>
     <div class="fixture-bottom">${leader}${edit}</div>
     <details class="match-expand" data-expanded-game="${esc(g.id)}" ${expandedGames.has(String(g.id))?"open":""}>
-    <summary>${t("vstats")}</summary><div>${expandedGames.has(String(g.id))?teamsBox(g):""}</div></details></article>`;
+    <summary>${t("vstats")}</summary><div>${expandedGames.has(String(g.id))?teamsBox(g):""}</div></details>
+    ${g.events?.length?`<details class="match-expand events" data-expanded-game="${esc(g.id)}" ${expandedTimelines.has(String(g.id))?"open":""}>
+    <summary>${t("vtl")}</summary><div>${expandedTimelines.has(String(g.id))?tlHTML(g):""}</div></details>`:""}</article>`;
 }
 function gameSummary(g){
   const a=g.teams[0],b=g.teams[1];

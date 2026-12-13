@@ -11,6 +11,29 @@ for(const file of ["performance","manager","motion"]){
   vm.runInContext(readFileSync(new URL("../assets/"+file+".js",import.meta.url),"utf8"),app);
 }
 
+test("Untimed goals preserve entry order and comebacks require a complete win",()=>{
+  const g={events:[{t:0,og:1},{t:1},{t:0},{t:0},{t:0}]};
+  const row=app.winningComeback(g,[3,2]);
+  assert.equal(row.value,2);
+  assert.equal(row.low,"0–2");
+  assert.equal(row.final,"3–2");
+  assert.equal(app.winningComeback(g,[4,2]),null);
+  assert.equal(app.winningComeback(g,[2,2]),null);
+  assert.equal(app.winningComeback({events:[{t:0},{t:1},{t:0}]},[2,1]),null);
+});
+test("Sort fully timed goals only, without mutating the report",()=>{
+  const g={events:[{t:1,m:5},{t:0,m:1},{t:1,m:10}]};
+  assert.equal(app.winningComeback(g,[1,2]).winner,1);
+  assert.equal(g.events[0].t,1);
+  g.events[0].m=null;
+  assert.equal(app.winningComeback(g,[1,2]),null);
+});
+test("Award lines distinguish absent players from recorded zero contributions",()=>{
+  const game={teams:[{players:[]},{players:[{n:"forward",g:0,a:0}]}]};
+  Object.assign(app,{score:()=>0,phrase:en=>en});
+  assert.equal(app.awardPerformance(game,"other"),"");
+  assert.equal(app.awardPerformance(game,"forward"),"0 G · 0 A · 6.0/10");
+});
 test("Scoring gives credit for goals, assists and clean sheets within the 1–10 range",()=>{
   const score=app.performanceScore;
   assert.equal(score(0,0,false),6);

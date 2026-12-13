@@ -29,7 +29,7 @@ async function mountBallot(view){
   const players=Object.values(S.pinfo).map(p=>p.name).filter(n=>game||!c.entries.some(e=>e.player===n)).sort((a,b)=>fullName(a).localeCompare(fullName(b)));
   return `<form>
    ${c.category==="match"?"":`<select name="player" aria-label="${t("pickp")}" required><option value="">${t("pickp")}</option>${players.map(n=>`<option value="${esc(n)}">${esc(fullName(n))}</option>`).join("")}</select>`}
-   ${game?`<select name="match" aria-label="Match" required><option value="">${l("Choose match","Choisir un match")}</option>${S.games.filter(g=>!g.friendly&&g.date>="2026-08-28"&&g.date<="2026-12-11").map(g=>`<option value="${esc(g.id)}">${esc(matchLabel(g))}</option>`).join("")}</select>
+   ${game?`<select name="match" aria-label="Match" required></select><output class="award-line"></output>
     <input name="note" aria-label="Description" maxlength="120" placeholder="${c.category==="goal"?l("Describe the goal","Décrire le but"):l("Details (optional)","Détails (facultatif)")}" ${c.category==="goal"?"required":""}>`:""}
    <button class="btn">+ ${l("Add","Ajouter")}</button></form>`;
  }
@@ -52,7 +52,7 @@ async function mountBallot(view){
    const chosen=c.mine===i,win=c.winner===i,count=c.counts?.[i]||0;
    return `<li class="${win||chosen?"picked":""}">
     ${e.player?leaguePortrait(e.player):ic("trophy",24)}
-    <div class="candidate26">${e.player?`<strong>${esc(fullName(e.player))}</strong>`:""}${match?matchLink(match):""}${e.note?`<span>${esc(e.note)}</span>`:""}
+    <div class="candidate26">${e.player?`<strong>${esc(fullName(e.player))}</strong>`:""}${match?matchLink(match):""}${match&&e.player?`<span class="award-line">${esc(awardPerformance(match,e.player))}</span>`:""}${e.note?`<span>${esc(e.note)}</span>`:""}
     ${admin&&!draft&&!direct?`<small>${count} ${l("votes","voix")} · ${total?Math.round(100*count/total):0}%</small><meter value="${count}" max="${total||1}"></meter>`:""}</div>
     ${win?ic("trophy",22):""}${chosen?`<b>✓ ${l("My vote","Mon vote")}</b>`:canVote?button("vote",l("Vote","Voter"),i):preview&&!direct?`<button class="btn ghost" disabled>${l("Vote","Voter")}</button>`:""}
     ${admin&&draft?button("remove",l("Remove","Retirer"),i):""}
@@ -71,6 +71,12 @@ async function mountBallot(view){
    <ul>${rows}</ul></div></div>`;
   const rail=root.querySelector(".rail26"),item=rail.querySelector('[aria-pressed="true"]');
   rail.scrollLeft=item.offsetLeft-rail.offsetLeft-8;
+  const form=root.querySelector("form");
+  if(form?.elements.match){
+   const update=()=>updateAwardMatches(form,g=>!g.friendly&&g.date>="2026-08-28"&&g.date<="2026-12-11");
+   if(form.elements.player)form.elements.player.onchange=update;
+   update();
+  }
  }
 
  async function act(act,idx=null,entries_in=null){
