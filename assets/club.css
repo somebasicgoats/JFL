@@ -1,0 +1,66 @@
+#view .squad .pick-slot{display:flex;align-items:center;justify-content:center;gap:5px;background:#071611ed;color:white;width:95%;min-height:30px;border:1px solid var(--role-color);border-radius:7px;font:800 12px Inter;cursor:pointer;padding:2px}
+#view .pick-slot:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--role-color)}
+#view .pick-slot span{font-size:14px;line-height:1;color:var(--role-color)}
+#view .squad .vacancy{cursor:pointer;border-color:var(--role-color)}
+#view .squad .vacancy:hover{background:#10231c}
+#view .club-picker{width:min(540px,94vw);max-height:86dvh;margin:auto;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:0;border-radius:18px;box-shadow:0 22px 80px #0009}
+#view .club-picker[open]{display:flex;flex-direction:column}
+.club-picker::backdrop{background:#04090dcc;backdrop-filter:blur(5px)}
+.club-picker header,.club-current,.club-filter,.club-results button,.admin-heading,.admin-menu button,.admin-player,.admin-people button{display:flex;align-items:center;gap:12px}
+.club-picker header{padding:20px 20px 12px}
+.club-picker header>b{display:grid;place-items:center;background:var(--role-color);color:#091012;font:850 17px Barlow;width:48px;height:48px;border-radius:12px}
+#view .club-picker h2{border:0;margin:2px 0 0;padding:0;font-size:21px}
+#view .club-picker h2:before{display:none}
+.club-picker small,.admin-player label,.admin-heading small{color:var(--mut);font-size:12px}
+.club-picker button,.admin-menu button,.admin-people button{background:none;color:inherit;border:none;font:inherit;cursor:pointer;text-align:left}
+.club-picker header button,.club-current button{margin-left:auto;padding:10px;border-radius:8px}
+.club-current{padding:8px 18px;background:var(--bg);font-size:14px}
+.club-current button{color:#ff9093}
+.club-filter{padding:14px 18px;border-bottom:1px solid var(--bd)}
+.club-filter input{flex:1;min-width:0}
+.club-filter select{max-width:44%}
+.club-results{overflow:auto;overscroll-behavior:contain;padding:0 10px 12px;min-height:150px;height:50dvh;scrollbar-width:thin}
+.club-results h3,.club-results p{font:700 12px Inter;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:18px 10px 6px}
+.club-results button{width:100%;padding:11px 10px;border-radius:10px;font-size:14px}
+.club-results button>span:nth-child(2){display:grid;gap:4px;margin-right:auto}
+.club-results small b{margin-right:4px}
+.club-results button>b{font:800 21px Barlow;color:var(--ac)}
+.club-results em{font:600 11px Inter;color:var(--mut)}
+.club-picker button:hover,.admin-people button:hover,.admin-menu button:hover{background:color-mix(in srgb,var(--tx) 8%,transparent)}
+:is(.club-picker,.admin-people) .portrait{flex:none;width:38px;height:38px;border-radius:50%;background:#253140;overflow:hidden;display:grid;place-items:center;position:relative}
+:is(.club-picker,.admin-people) .portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.admin-heading{margin-bottom:18px;flex-wrap:wrap}
+.admin-heading>div{margin-right:auto}
+.admin-heading small{color:var(--ac);font-weight:750;text-transform:uppercase;letter-spacing:.1em}
+.admin-heading h1{font-size:clamp(25px,4vw,32px);margin:3px 0}
+.admin-layout{display:grid;grid-template-columns:222px minmax(0,1fr);gap:18px;align-items:start}
+.admin-menu{position:relative;display:grid;gap:5px;padding:8px;border-radius:14px;background:var(--card);border:1px solid var(--bd)}
+.admin-menu button{padding:14px 12px;border-radius:8px;color:var(--mut);font-size:14px;font-weight:650}
+.admin-menu button[aria-pressed=true]{background:var(--ac);color:var(--accent-text,#111)}
+.admin-body>[hidden],.admin-people[hidden]{display:none!important}
+.admin-body>.card{margin:0 0 14px;min-width:0}
+.admin-body details>summary{font-weight:700;padding:6px 0;cursor:pointer}
+.admin-body details[open]>summary{border-bottom:1px solid var(--bd);padding-bottom:14px;margin-bottom:14px;color:var(--ac)}
+.admin-body .team-fields{border-bottom:1px solid var(--bd);padding:12px 0 18px;margin:0 0 10px}
+.admin-body :is(fieldset,label,select,input){min-width:0;max-width:100%}
+.admin-player{align-items:end;flex-wrap:wrap;margin:12px 0 18px}
+.admin-player label{display:grid;gap:6px;flex:1 1 170px}
+.admin-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:6px}
+.admin-people button{background:var(--bg);padding:10px;border:1px solid var(--bd);border-radius:10px;font-size:14px;font-weight:600}
+.admin-people .pp{margin-left:auto}
+@media(max-width:850px){
+ .admin-layout{display:block}
+ .admin-menu{display:flex;overflow:auto;margin-bottom:14px;scrollbar-width:thin}
+ .admin-menu button{flex:none;padding:11px}
+ .admin-heading>div{width:100%}
+ .admin-heading .btn{font-size:13px;padding:10px}
+}
+@media(max-width:600px){
+ #view .squad .pick-slot{font-size:11px;gap:3px;min-height:29px;width:100%}
+ #view .squad .pick-slot:before{width:5px;height:5px}
+ #view .club-picker{width:100%;margin:auto 0 0;border-radius:18px 18px 0 0;max-width:none;padding-bottom:env(safe-area-inset-bottom)}
+ .club-filter,.club-picker header{padding:12px}
+ .club-filter input,.club-filter select{font-size:16px}
+ .club-results button{gap:8px;padding:10px 4px}
+ .admin-player label{flex-basis:100%}
+}
