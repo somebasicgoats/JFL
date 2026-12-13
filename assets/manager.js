@@ -11,20 +11,20 @@ function tacticsField(rows,content,id=""){
 function careerLineupMaps(names,lineups,links=true){
   return `<div class="career-lineup-maps">${lineups.map((line,i)=>`<section><h3>${esc(names[i])}</h3>
     ${line.length?tacticsField(line,row=>`<div class="map-player" title="${esc(row.name)}"><b>${esc(row.pos)}</b>
-      ${links?careerPlayer(row):`<span>${esc(row.name)}</span>`}
+      ${links?careerPlayer(row):`<span>${managerFace(row)}${esc(row.name)}</span>`}
       ${Number.isFinite(row.rating)?scoreTag(row.rating):""}</div>`):phrase("Lineup unavailable","Composition indisponible")}</section>`).join("")}</div>`;
 }
-function squadBoard(c,xi,slots,forms){
+function squadBoard(c,xi,forms){
   const lineup=careerShape[c.formation].map((pos,slot)=>({slot,pos,player:xi.find(row=>row.slot===slot)?.p}));
   const pitch=tacticsField(lineup,({pos,slot,player:p})=>{
     const label=p?.name||phrase("Vacant","Libre"),fitness=p?Math.round(p.fitness):0;
     const cover=c.selection[slot]&&p?.id!==c.selection[slot];
     const icon=p?.original?logo(config("photo:"+nk(p.name)),"leader-photo"):"";
     const jersey=shirt(pos==="GK"?"#5ddfc2":c.kit.home,true,undefined,c.kit.style,c.kit.trim);
-    return `<button type="button" class="starter" data-career="focus-slot" data-value="${slot}"
+    return `<button type="button" class="starter" data-drag-player="${esc(p?.id||"")}" data-career="focus-slot" data-value="${slot}"
       title="${esc(pos+" · "+label+" · "+fitness+"%")}" aria-label="${esc(pos+" · "+label)}">
       <span class="kit-icon">${jersey}${icon}<b>${p?careerRating(p):"+"}</b></span>
-      <span class="starter-name">${esc(label)}</span><small>${pos}${cover?" ↻":c.selection[slot]?" •":""}</small>
+      <span class="starter-name">${esc(label)}</span><small style="color:${PCOL[POS[pos]]}">${pos}${cover?" ↻":p&&managerFit(p,pos)>1?" !":c.selection[slot]?" •":""}</small>
       <i style="--fitness:${fitness}%;--energy:${fitness>=75?"#67efb5":fitness>=55?"#ffd268":"#ff7979"}"></i>
     </button>`;
   },"career-lineup-pitch");
@@ -38,15 +38,17 @@ function squadBoard(c,xi,slots,forms){
   return `<div class="squad-board">
     <section class="card"><div class="tactics-title"><h2>${phrase("Starting XI","Onze de départ")}</h2>
     <b>${c.formation}</b><span>${fit}% · ${phrase("Fitness","Condition")}</span></div>
-    ${pitch}<p class="hint">${phrase("Select a player to change the starter. A dot marks a manual pick. ↻ means temporary cover.","Choisis un joueur pour le remplacer. Un point indique un choix manuel, ↻ un remplacement temporaire.")}</p>
+    ${managerTools(c,xi)}<p class="hint">${phrase("Drag to swap or tap to choose. ! Out of position · ↻ Cover · • Locked","Glisse pour échanger ou touche pour choisir. ! Hors poste · ↻ Remplaçant · • Verrouillé")}</p>${pitch}
     <div class="manager-actions">${careerAction("lock-xi",phrase("Lock projected XI","Verrouiller le onze"),!xi.length)}
       ${careerAction("auto-xi",phrase("Clear manual picks","Revenir en automatique"),!c.selection.some(Boolean))}</div>
-    <details class="manual-picks"><summary>${phrase("All positions","Tous les postes")}</summary>${careerForm("selection",'<div class="career-lineup">'+slots+'</div>',phrase("Save starting XI","Enregistrer le onze"))}</details></section>
-    <div class="squad-side"><section class="card"><h2>${phrase("Tactics","Tactique")}</h2>${tactics}</section>
+    </section>
+    <div class="squad-side"><section class="card"><h2>${phrase("Tactics","Tactique")}</h2>${managerStrategies(c,xi)}${tactics}</section>
     <section class="card bench"><h2>${phrase("Reserves","Réservistes")} · ${bench.length}</h2>
-    <div class="bench-list">${bench.map(p=>`<div>${p.original?leaguePortrait(p.name):ic("user")}<span>${careerPlayer(p)}
-    <small>${p.pos} · ${careerRating(p)} OVR · ${careerAvailable(p,c)?Math.round(p.fitness)+"%":phrase("Unavailable","Indisponible")}</small></span>
-    ${scoreTag(forms.get(p.id)?.mean)}</div>`).join("")}</div></section></div></div>`;
+    <input class="mg-find" type="search" aria-label="${t("searchp")}" placeholder="${phrase("Search name or position","Nom ou poste")}">
+    <p class="hint">${phrase("Drag ↔ to the pitch or tap it to pick a position.","Glisse ↔ sur le terrain ou touche-le pour choisir un poste.")}</p>
+    <div class="bench-list">${bench.map(p=>`<div class="mg-bench-row" data-bench="${esc(p.id)}"><span>${careerPlayer(p)}
+    <small>${p.pos} · ${careerRating(p)} OVR · ${managerStatus(p,c)}</small></span>
+    ${scoreTag(forms.get(p.id)?.mean)}<button type="button" data-reserve="${esc(p.id)}" data-drag-player="${esc(p.id)}" ${!careerAvailable(p,c)||c.ended?"disabled":""} aria-label="${phrase("Choose position","Choisir un poste")} · ${esc(p.name)}">↔</button></div>`).join("")}</div></section></div></div>`;
 }
 
 function managerTabs(){
@@ -111,7 +113,7 @@ function careerShowMatch(report,bulk){
 }
 function eventCaption(e,team){
   const goal=(!e.kind||e.kind==="goal");
-  return `<time>${e.minute}′</time><div><small>${esc(team||"")}</small><span class="${goal?"goal":""}">${esc(careerEventText(e))}</span></div>`;
+  return `<time>${e.minute}′</time><div><small>${esc(team||"")}</small><span class="${goal?"goal":""}">${e.scorer&&e.kind!=="forfeit"?managerFace({name:e.scorer}):""}${esc(careerEventText(e))}</span></div>`;
 }
 
 function liveLayout(tactics){

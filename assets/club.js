@@ -97,6 +97,7 @@ function organizeAdmin(view){
     <div class="admin-body"></div></div>`;
   const body=area.querySelector(".admin-body"),menu=area.querySelector(".admin-menu");
   body.append(...cards);view.append(area);
+  cards.unshift(membershipPanel(body));
   function display(id){
     adminSection=id;
     for(const b of menu.children)b.setAttribute("aria-pressed",String(b.dataset.section===id));

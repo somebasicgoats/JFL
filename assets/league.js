@@ -221,7 +221,7 @@ function recentPanel(){
     <b>${score(g,0)} – ${score(g,1)}</b>${crest(g.teams[1],1)}<span>${esc(teamLabel(g.teams[1]))}</span></a></li>`).join("")}</ul>`;
 }
 function homeView(){
-  return stadium()+`<div class="league-grid">
+  return stadium()+managerInvite()+`<div class="league-grid">
     <section class="panel spotlight">${matchSpotlight()}</section>
     <section class="panel rankings">${ranksPanel()}</section>
     <section class="panel recent">${recentPanel()}</section>
