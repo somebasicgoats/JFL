@@ -104,7 +104,7 @@ function gameCard(g){
     ${fixtureScore(g)}<div class="match-footer">${matchLink(g,phrase("Match report","Fiche du match")+" →")}</div></div>
     <div class="fixture-bottom">${leader}${edit}</div>
     <details class="match-expand" data-expanded-game="${esc(g.id)}" ${expandedGames.has(String(g.id))?"open":""}>
-    <summary>${t(gmode==="time"?"vtl":"vstats")}</summary><div>${gmode==="time"?tlHTML(g):teamsBox(g)}</div></details></article>`;
+    <summary>${t("vstats")}</summary><div>${expandedGames.has(String(g.id))?teamsBox(g):""}</div></details></article>`;
 }
 function gameSummary(g){
   const a=g.teams[0],b=g.teams[1];

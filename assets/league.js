@@ -5,6 +5,30 @@ function publicShareURL(kind,id){
   return url.href;
 }
 
+function monthPicker(date,context){
+  const arrow=(n,label)=>`<button type="button" aria-label="${label}" data-months="${n}">${ic("chevl",19)}</button>`;
+  return `<div class="week-nav month-nav" data-month="${context}">
+    ${arrow(-1,phrase("Previous month","Mois précédent"))}
+    <span aria-live="polite">${esc(fm(date.slice(0,7)+"-01"))}</span>
+    ${arrow(1,phrase("Next month","Mois suivant"))}
+  </div>`;
+}
+function shiftedMonth(date,delta){
+  const [year,month]=date.split("-").map(Number);
+  return new Date(Date.UTC(year,month-1+delta,1)).toISOString().slice(0,7);
+}
+document.addEventListener("click",e=>{
+  const arrow=e.target.closest(".month-nav [data-months]");
+  if(!arrow)return;
+  const ctx=arrow.parentNode.dataset.month,delta=Number(arrow.dataset.months);
+  if(ctx==="award")periods.month=shiftedMonth(periods.month,delta);
+  else{
+    const state=ctx==="stats"?statsPeriod:recordPeriod;
+    state.date=shiftedMonth(state.date,delta)+"-01";
+  }
+  render();
+  document.querySelector(`[data-month="${ctx}"] [data-months="${delta}"]`)?.focus({preventScroll:true});
+});
 function weekPicker(date,context){
   const start=monday(date), end=shiftDay(start,4);
   const button=(days,label)=>`<button type="button" aria-label="${label}" data-days="${days}">${ic("chevl",19)}</button>`;
@@ -27,6 +51,7 @@ document.addEventListener("click",e=>{
   document.querySelector(`[data-week="${ctx}"] [data-days="${delta}"]`)?.focus({preventScroll:true});
 });
 document.addEventListener("keydown",e=>{
+  if(e.key===" "&&e.target.matches(".squad .fcw")){e.preventDefault();e.target.click();return}
   if(e.key==="Enter"&&e.target.matches(".fcw,.brand"))e.target.click();
 });
 document.addEventListener("error",e=>{
@@ -151,7 +176,9 @@ function stadium(){
       <div class="hero-actions"><button class="btn" data-go="games">${phrase("View matches","Voir les matchs")} ${leagueArrow}</button>
         <button class="btn ghost" data-go="stats" id="go-ceremony">${ic("trophy",18)} ${phrase("2026 Awards","Lauréats 2026")}</button></div>
     </div>
-    <div class="crest-stage" aria-hidden="true"><div class="spinner${rotationPaused?" paused":""}">${sides}<i class="front"></i><i class="back"></i></div></div>
+    <div class="crest-stage" role="group" tabindex="0" aria-label="${phrase("Rotate the crest by dragging or using arrow keys","Fais tourner le logo en glissant ou avec les flèches")}">
+      <div class="crest-axis"><div class="spinner${rotationPaused?" paused":""}">${sides}<i class="front"></i><i class="back"></i></div></div>
+    </div>
     <button id="spin-toggle" type="button"></button>
   </header>`;
 }
@@ -206,7 +233,40 @@ function homeView(){
     <section class="panel quiz">${playerQuiz()}</section>
   </div>`+latestMatchNews(S.games);
 }
+let crestYaw=0,crestPitch=0;
+function bindCrest(stage){
+  const axis=stage.querySelector(".crest-axis");
+  let drag=null;
+  function orient(yaw,pitch){
+    crestYaw=yaw;crestPitch=Math.max(-60,Math.min(60,pitch));
+    axis.style.transform=`rotateX(${crestPitch}deg) rotateY(${crestYaw}deg)`;
+  }
+  orient(crestYaw,crestPitch);
+  stage.onpointerdown=e=>{
+    if(drag||e.button!==0||!e.isPrimary)return;
+    stage.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:crestYaw,pitch:crestPitch};
+    stage.classList.add("turning");
+  };
+  stage.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const scale=180/stage.clientWidth;
+    orient(drag.yaw+(e.clientX-drag.x)*scale,drag.pitch-(e.clientY-drag.y)*scale*.6);
+  };
+  stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=e=>{
+    if(drag?.id!==e.pointerId)return;
+    drag=null;
+    stage.classList.remove("turning");
+    if(!rotationPaused)orient(crestYaw,0);
+  };
+  stage.onkeydown=e=>{
+    const delta={ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowDown:[0,-12],ArrowUp:[0,12]}[e.key];
+    if(delta){e.preventDefault();orient(crestYaw+delta[0],crestPitch+delta[1])}
+    if(e.key==="Home"){e.preventDefault();orient(0,0)}
+  };
+}
 function bindHome(view){
+  bindCrest(view.querySelector(".crest-stage"));
   function spinState(){
     const button=$("spin-toggle");
     view.querySelector(".spinner").classList.toggle("paused",rotationPaused);
