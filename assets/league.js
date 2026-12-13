@@ -127,14 +127,19 @@ function seasonAwardsUI(){
     const target=[a.player?playerLink(a.player):"",match?matchLink(match):"",a.note?esc(a.note):"",a.squad?.map(n=>playerLink(n)).join(", ")].filter(Boolean).join(" · ");
     return [esc(seasonLabel(a.season)),esc(awardName(a.category))+(a.side?" "+esc(a.side):""),target];
   });
+  const published=awardsPane==="season-awards"?saved.map(([,a])=>{
+    if(a.category!=="xi"||FORM[a.formation]?.length!==11||a.squad?.length!==11)return "";
+    return `<details class="xi-builder xi-public"><summary>${esc(seasonLabel(a.season))} · XI ${esc(a.side)} · ${esc(a.formation)}</summary>
+      ${pitchHTML(a.side,{f:a.formation,s:a.squad},true)}</details>`;
+  }).join(""):"";
   const form=isAdmin?`<form class="team-fields" data-league-form="honour">
-    ${seasonSelect("honour-season",seasonFilter,false)}
+    ${seasonSelect("honour-season",seasonFilter||"60ba3869-6e74-4005-8567-e0871d4759b3",false)}
     <select name="category">${Object.keys(trophies).map(k=>`<option value="${k}">${awardName(k)}</option>`).join("")}</select>
     <div id="honour-target"></div>
-    <button class="btn">${phrase("Save winner","Enregistrer le gagnant")}</button>
+    <button class="btn" data-save-honour>${phrase("Save winner","Enregistrer le gagnant")}</button>
   </form>`:"";
   return `<section class="card" id="season-awards"><h2>${phrase("Season award winners","Gagnants des prix de saison")}</h2>
-    ${results.length?metricTable([phrase("Season","Saison"),phrase("Award","Prix"),phrase("Winner","Lauréat")],results):t("none")}${form}</section>`;
+    ${results.length?metricTable([phrase("Season","Saison"),phrase("Award","Prix"),phrase("Winner","Lauréat")],results):t("none")}${published}${form}</section>`;
 }
 function eligibleDate(date,season){
   return inSeason(date,season)&&(seasonBy(season)?.name!=="2026"||(date>="2026-08-28"&&date<="2026-12-11"));
@@ -149,10 +154,15 @@ function honourFields(){
   const category=field.value;
   const pick=field=>`<select name="${field}" required><option value="">${t("pickp")}</option>${names().map(n=>`<option>${esc(n)}</option>`).join("")}</select>`;
   const match='<select required name="match" aria-label="Match"></select><output class="award-line"></output>';
-  target.innerHTML=category==="xi"?`<select name="side"><option>A</option><option>B</option></select>`+pick("squad").repeat(11):
+  target.dataset.owner=ME?.id||"";
+  const save=target.closest("form").querySelector("[data-save-honour]");
+  save.disabled=false;
+  save.textContent=phrase("Save winner","Enregistrer le gagnant");
+  target.classList.toggle("xi-builder",category==="xi");
+  if(category==="xi")return buildSeasonXI(target,season,save);
+  target.innerHTML=
     (category==="match"?"":pick("player"))+(["match","goal","performance"].includes(category)?match:"");
   const form=target.closest("form");
-  form.querySelector("button.btn").disabled=false;
   const update=()=>updateAwardMatches(form,g=>eligibleDate(g.date,season));
   if(form.elements.player)form.elements.player.onchange=update;
   update();
@@ -168,7 +178,10 @@ async function saveHonour(form,data){
   if(category==="xi"){
     record.squad=new FormData(form).getAll("squad");
     record.side=data.side;
-    if(new Set(record.squad.map(nk)).size!==11)invalid();
+    record.formation=data.formation;
+    if(!["A","B"].includes(record.side)||FORM[record.formation]?.length!==11||record.squad.length!==11||
+      record.squad.some(n=>!n||!names().some(p=>nk(n)===nk(p)))||new Set(record.squad.map(nk)).size!==11)invalid();
+    if(!confirm(phrase("Publish this team of the season?","Publier ce XI type ?")+" · "+record.side))return false;
   }else if(category!=="match")record.player=data.player;
   if(record.player&&!names().some(n=>nk(n)===nk(record.player)))invalid();
   if(data.match){
@@ -177,6 +190,7 @@ async function saveHonour(form,data){
     record.match=data.match;
   }
   await saveLeague("honour:"+season+":"+category+(record.side?":"+record.side:""),record);
+  if(category==="xi"){xiDrafts.delete(xiKey(season,record.side));seasonFilter=season}
 }
 let featuredId="",leaderMetric="g";
 let rotationPaused=matchMedia("(prefers-reduced-motion: reduce)").matches;

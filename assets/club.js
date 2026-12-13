@@ -1,12 +1,12 @@
 // Lineups remain local until the existing personal or league save is used.
-function pitchHTML(tm){
-  const lineup=LU[tm],formation=FORM[lineup.f];
+function pitchHTML(tm,lineup=LU[tm],readOnly=false){
+  const formation=FORM[lineup.f];
   return `<div class="pitch squad${formation.some(([p])=>p==="CAM")?" five-lines":""}">${PLINES}${formation.map((slot,i)=>{
     const [pos,x,y]=slotLocation(slot,formation),name=lineup.s[i];
     const label=esc([pos,name&&fullName(name),phrase("Choose player","Choisir un joueur")].filter(Boolean).join(" · "));
     return `<div class="slot" style="left:${x}%;top:${y}%;--role-color:${PCOL[POS[pos]]}">
-      ${name?cardHTML(name,false,pos==="GK"?"keeper":"field"):`<button class="vacancy" data-slot="${i}" aria-label="${label}" tabindex="-1">+</button>`}
-      <button class="pick-slot" aria-label="${label}" aria-haspopup="dialog" data-slot="${i}">${pos} <span>⌄</span></button></div>`;
+      ${name?cardHTML(name,false,pos==="GK"?"keeper":"field"):`<button type="button" class="vacancy" data-slot="${i}" aria-label="${label}" tabindex="-1">+</button>`}
+      ${readOnly?`<span class="pick-slot">${pos}</span>`:`<button type="button" class="pick-slot" aria-label="${label}" aria-haspopup="dialog" data-slot="${i}">${pos} <span>⌄</span></button>`}</div>`;
   }).join("")}</div>`;
 }
 function clubSearchKey(value){
@@ -22,8 +22,8 @@ function slotCandidates(lineup,position){
       search:clubSearchKey(fullName(name)+" "+name)};
   }).sort((a,b)=>a.fit-b.fit||b.rating-a.rating||a.name.localeCompare(b.name));
 }
-function openSlot(index){
-  const lineup=LU[JT],formation=FORM[lineup.f],pos=formation[index][0],current=lineup.s[index];
+function openSlot(index,lineup=LU[JT],onPick=null){
+  const formation=FORM[lineup.f],pos=formation[index][0],current=lineup.s[index];
   const options=slotCandidates(lineup,pos),l=phrase;
   const dialog=document.createElement("dialog");
   dialog.className="club-picker";dialog.setAttribute("aria-labelledby","slot-heading");
@@ -56,7 +56,9 @@ function openSlot(index){
     }
     if(player)lineup.s[index]=player.name;
     else delete lineup.s[index];
-    lineup.t=1;dialog.close();render();
+    lineup.t=1;dialog.close();
+    if(onPick){onPick(index);return}
+    render();
     document.querySelector(`.pick-slot[data-slot="${index}"]`)?.focus({preventScroll:true});
   }
   search.oninput=filter.onchange=update;
@@ -134,4 +136,56 @@ function organizeAdmin(view){
   };
   input.oninput=update;update();
   display(adminSection);
+}
+
+// Keep each awards draft separate from the club lineups and from the other XI.
+const xiDrafts=new Map(),xiSides=new Map();
+function xiKey(season,side){return [ME?.id,season,side].join(":")}
+function changeXIShape(lineup,next){
+  const remaining=FORM[lineup.f].map(([role],i)=>({role,name:lineup.s[i]})).filter(p=>p.name);
+  const slots={};
+  for(const fits of [(a,b)=>a===b,(a,b)=>POS[a]===POS[b],()=>true]){
+    FORM[next].forEach(([role],i)=>{
+      if(slots[i])return;
+      const j=remaining.findIndex(p=>fits(p.role,role));
+      if(j>=0)slots[i]=remaining.splice(j,1)[0].name;
+    });
+  }
+  lineup.s=slots;lineup.f=next;lineup.t=1;
+}
+function buildSeasonXI(target,season,save){
+  const l=phrase,key=xiKey(season,"side");
+  let side=xiSides.get(key)||"A";
+  const shapes=Object.keys(FORM).filter(k=>FORM[k].length===11);
+  function draw(focus){
+    const id=xiKey(season,side),saved=leagueSettings["honour:"+season+":xi:"+side];
+    const lineup=xiDrafts.get(id)||{
+      f:shapes.includes(saved?.formation)?saved.formation:"4-3-3",
+      s:{...saved?.squad},t:0
+    };
+    const players=FORM[lineup.f].map((_,i)=>lineup.s[i]||"");
+    const count=players.filter(Boolean).length;
+    save.disabled=!season||count!==11;
+    save.textContent=l("Publish XI","Publier le XI")+" "+side;
+    target.innerHTML=`<div class="xi-bar">
+      <div class="xi-tabs">${["A","B"].map(s=>`<button type="button" data-xi="${s}" aria-pressed="${s===side}">${l("Team","Équipe")} ${s}</button>`).join("")}</div>
+      <input type="hidden" name="side" value="${side}">
+      <label>${t("formation")}<select name="formation">${shapes.map(f=>`<option ${lineup.f===f?"selected":""}>${f}</option>`).join("")}</select></label>
+      <div role="status"><b>${count} / 11</b><span>${lineup.t?l("Draft","Brouillon"):saved?l("Published","Publié"):l("Selected","Sélectionnés")}</span></div>
+    </div>
+    <p>${l("Select a position to add a player. Pick someone already on the pitch to move or swap them.","Choisis un poste pour ajouter un joueur. Sélectionne un joueur déjà sur le terrain pour le déplacer ou échanger les postes.")}</p>
+    ${pitchHTML(side,lineup)}
+    ${players.map(n=>`<input type="hidden" name="squad" value="${esc(n)}">`).join("")}`;
+    target.querySelector("select").onchange=e=>{
+      changeXIShape(lineup,e.target.value);xiDrafts.set(id,lineup);draw("select");
+    };
+    for(const b of target.querySelectorAll("[data-xi]"))b.onclick=()=>{
+      side=b.dataset.xi;xiSides.set(key,side);draw('[data-xi="'+side+'"]');
+    };
+    for(const b of target.querySelectorAll("[data-slot]"))b.onclick=()=>openSlot(+b.dataset.slot,lineup,i=>{
+      xiDrafts.set(id,lineup);draw('.pick-slot[data-slot="'+i+'"]');
+    });
+    if(focus)target.querySelector(focus)?.focus({preventScroll:true});
+  }
+  draw();
 }

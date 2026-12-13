@@ -1718,6 +1718,7 @@ function render(){clearInterval(chatTimer);refreshLeagueTitle();nav();var v=$("v
  if(["jfl","news","acct"].includes(tab))v.insertAdjacentHTML("afterbegin",screenIntro(t(tab),NAVI[tab]));
 }
 function rerender(firstLoad=false){
+ if(!firstLoad&&tab==="stats"&&awardsPane==="season-awards"&&isAdmin&&$("honour-target")?.dataset.owner===ME?.id)return;
  if(!firstLoad&&tab==="stats"&&document.querySelector(".ballot26")?.dataset.user===(ME?.id||"guest")+isAdmin)return;
  if(firstLoad&&tab==="records"){
   const focused=document.activeElement;
@@ -2104,7 +2105,7 @@ async function loadGroups(){
 document.addEventListener("submit",async e=>{
  const f=e.target,kind=f.dataset.leagueForm;if(!kind)return;e.preventDefault();
  if(!ME||!["join","bio"].includes(kind)&&!isAdmin)return;
- const v=Object.fromEntries(new FormData(f)),btn=f.querySelector('button');btn.disabled=true;
+ const v=Object.fromEntries(new FormData(f)),btn=f.querySelector('[data-save-honour]')||f.querySelector('button');btn.disabled=true;
  try{
   if(kind==="season"){const list=seasonList().filter(s=>s.id!==f.dataset.id);if(!v.name.trim()||v.start>v.end||list.some(s=>v.start<=s.end&&v.end>=s.start))throw Error(phrase("Season dates must be valid and cannot overlap.","Les dates doivent être valides et les saisons ne peuvent pas se chevaucher."));await saveLeague("seasons",[...list,{id:f.dataset.id||crypto.randomUUID(),name:v.name.trim(),start:v.start,end:v.end}])}
   if(kind==="group"){if(!v.name.trim()||v.logo&&!imageURL(v.logo))throw Error(phrase("Enter a group name and a valid HTTPS logo URL.","Entre un nom et une URL HTTPS valide."));const image=v.removeLogo?"":v.logoFile?.size?await preparePhoto(v.logoFile):v.logo||groups().find(g=>g.id===f.dataset.id)?.logo||"";await saveLeague("groups",[...groups().filter(g=>g.id!==f.dataset.id),{id:f.dataset.id||crypto.randomUUID(),name:v.name.trim(),logo:image,color:safeColor(v.color)}])}
@@ -2147,7 +2148,7 @@ document.addEventListener("submit",async e=>{
    await saveLeague("league-name",v.title.trim().slice(0,60));
   }
   if(kind==="points"){const season=gv("bonus-season");if(!seasonBy(season))throw Error(phrase("Select a season.","Choisis une saison."));await saveLeague("bonus:"+crypto.randomUUID(),{season,player:v.player,amount:Number(v.amount),reason:v.reason})}
-  if(kind==="honour")await saveHonour(f,v);
+  if(kind==="honour"&&await saveHonour(f,v)===false)return;
   const panel=f.closest("details")?.querySelector("summary")?.textContent;render();if(panel){const next=[...$("view").querySelectorAll("details")].find(d=>d.querySelector("summary")?.textContent===panel);if(next)next.open=true}toast(t("save"));
  }catch(err){fail(err)}finally{btn.disabled=false}
 });

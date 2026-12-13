@@ -64,3 +64,25 @@
  .club-results button{gap:8px;padding:10px 4px}
  .admin-player label{flex-basis:100%}
 }
+#honour-target.xi-builder{display:block;flex:1 0 100%;min-width:0;max-width:100%;margin-top:6px}
+.xi-builder .xi-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.xi-tabs{display:flex;gap:4px}
+.xi-tabs button{padding:12px;font:700 14px Inter;background:transparent;color:var(--tx);border:1px solid var(--bd);border-radius:8px;cursor:pointer}
+.xi-tabs button[aria-pressed=true]{background:var(--ac);color:#111}
+.xi-bar [role=status]{margin-left:auto;display:grid;text-align:right;gap:3px}
+.xi-bar b{font-size:21px;color:var(--ac)}
+.xi-bar span,.xi-builder p,.xi-bar label{color:var(--mut);font-size:13px}
+.xi-builder p{line-height:1.5;margin:12px 0}
+#view .xi-builder .pitch{width:100%;max-width:690px}
+#season-awards [data-save-honour]:disabled{opacity:.5;cursor:default}
+@media(max-width:600px){
+ .xi-builder .xi-bar{gap:10px;padding:10px}
+ .xi-tabs{width:100%}
+ .xi-tabs button{flex:1}
+ #season-awards .team-fields>select{width:100%}
+ #view .xi-builder .squad{min-height:540px}
+}
+.xi-public{margin:14px 0;border:1px solid var(--bd);padding:12px;border-radius:12px}
+.xi-public summary{cursor:pointer;color:var(--ac);font-weight:750}
+.xi-public[open] summary{margin-bottom:14px}
+#view .xi-public .pick-slot{cursor:default}
