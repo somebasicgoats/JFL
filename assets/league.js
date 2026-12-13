@@ -85,6 +85,16 @@ function awardName(id){
   return trophies[id]?phrase(...trophies[id]):id;
 }
 function ceremonyView(){
+  queueMicrotask(async()=>{
+    const ceremony=document.querySelector(".ceremony [data-count26]")?.closest(".ceremony");
+    if(!ceremony)return;
+    const {data}=await sb.rpc("jfl_ballot26");
+    if(!data||!ceremony.isConnected)return;
+    for(const item of ceremony.querySelectorAll("[data-count26]")){
+      const count=data.categories.find(c=>c.category===item.dataset.count26)?.slots;
+      if(count>1)item.textContent=item.textContent.replace(/^\d+/,String(count));
+    }
+  });
   const rows=Object.entries(trophies).map(([key,[,,n]],index)=>{
     let detail=phrase(n+" nominees",n+" nominés");
     if(key==="scorer")detail=phrase("Goals","Buts");
@@ -92,7 +102,7 @@ function ceremonyView(){
     if(key==="match")detail=phrase(n+" nominated matches",n+" matchs nominés");
     if(["performance","goal"].includes(key))detail=n+" nominations";
     if(key==="xi")detail=phrase("Teams A & B","Équipes A et B");
-    return `<li><b>${String(index+1).padStart(2,"0")}</b><strong>${awardName(key)}</strong><span>${detail}</span></li>`;
+    return `<li><b>${String(index+1).padStart(2,"0")}</b><strong>${awardName(key)}</strong><span data-count26="${key}">${detail}</span></li>`;
   }).join("");
   return `<section class="ceremony">
     <header><div class="eyebrow">${ic("trophy",20)} JFL · ${phrase("December 29, 2026","29 décembre 2026")}</div>

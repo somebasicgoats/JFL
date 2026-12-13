@@ -1,28 +1,28 @@
 // Use the same scoring and tie order as the Ballon d'Or table, independent of the active filters.
-function pointsNominees26(){
+function pointsNominees26(limit=20){
   const season="60ba3869-6e74-4005-8567-e0871d4759b3";
   const eligible=apps().filter(r=>r.d>="2026-08-28"&&r.d<="2026-12-11");
-  return topN(eligible,"pts",20,true,{mode:"all",season}).map(r=>({player:S.pinfo[nk(r.n)]?.name||r.n,points:r.pts}));
+  return topN(eligible,"pts",limit,true,{mode:"all",season}).map(r=>({player:S.pinfo[nk(r.n)]?.name||r.n,points:r.pts}));
 }
 
 function nominationControls26(c,button){
-  const pool=pointsNominees26(),l=phrase,automatic=c.source==="points";
+  const pool=pointsNominees26(c.slots),l=phrase,automatic=c.source==="points";
   const valid=pool.length===c.slots&&pool.every(x=>S.pinfo[nk(x.player)]);
   const changed=pool.filter(x=>!c.entries.some(e=>e.player===x.player)).length;
   return `<div class="source26"><strong>${l("Nomination list","Liste des nominés")}</strong>
-    <p>${automatic?l("Ballon d’Or selection saved. Your manual list is preserved.","Sélection Ballon d’Or enregistrée. Ta liste manuelle est conservée."):l("Manual list active. Edit the names below or preview the top 20.","Liste manuelle active. Modifie les noms ci-dessous ou compare le top 20.")}</p>
+    <p>${automatic?l("Ballon d’Or selection saved. Your manual list is preserved.","Sélection Ballon d’Or enregistrée. Ta liste manuelle est conservée."):l("Manual list active. Edit the names below or preview the top "+c.slots+".","Liste manuelle active. Modifie les noms ci-dessous ou compare le top "+c.slots+".")}</p>
     ${automatic?button("manual",l("Restore manual list","Reprendre ma liste")):""}
-    <details><summary>${l("Ballon d’Or · Preview top 20","Ballon d’Or · Voir le top 20")}</summary>
+    <details><summary>${l("Ballon d’Or · Preview top "+c.slots,"Ballon d’Or · Voir le top "+c.slots)}</summary>
     <p>${l("Competitive matches, Aug 28 – Dec 11, including awards and season adjustments. Ties follow the rankings page.","Matchs compétitifs du 28 août au 11 décembre, prix et ajustements de saison inclus. Les égalités suivent l’ordre de la page Classements.")}</p>
     <p>${changed} ${l("new names compared with the active list","nouveaux noms par rapport à la liste active")}</p>
     ${pool.map((row,i)=>`<div class="pool-line"><b>${i+1}</b><span>${esc(fullName(row.player))} ${c.entries.some(e=>e.player===row.player)?"":" · +"}</span><b>${row.points} pts</b></div>`).join("")}
-    ${valid?button("points",l("Use this top 20","Utiliser ce top 20"),"",false):l("20 registered players are required.","Il faut 20 joueurs inscrits au registre.")}</details></div>`;
+    ${valid?button("points",l("Use this top "+c.slots,"Utiliser ce top "+c.slots),"",false):l(c.slots+" registered players are required.","Il faut "+c.slots+" joueurs inscrits au registre.")}</details></div>`;
 }
 
 function rankSection26(c,button,{canVote,preview,admin}){
   const l=phrase,results=preview?null:c.results,published=c.phase==="published",mine=preview?null:c.ranking;
   const start=preview||canVote;
-  const rules=l("Rank all 20 nominees. First place earns 20 points, second 19, down to 1 point for last place.","Classe les 20 nominés. Le premier reçoit 20 points, le deuxième 19, jusqu’à 1 point pour le dernier.");
+  const rules=l("Rank all "+c.slots+" nominees. First place earns "+c.slots+" points, down to 1 point for last place.","Classe les "+c.slots+" nominés. Le premier reçoit "+c.slots+" points, jusqu’à 1 point pour le dernier.");
   const ties=l("Ties are broken by first-place votes. If still tied for first, the league decides.","En cas d’égalité, le nombre de premières places départage les joueurs. Si la tête du classement reste à égalité, la ligue tranche.");
   const names=(mine||c.entries.map((_,i)=>i).sort((a,b)=>fullName(c.entries[a].player).localeCompare(fullName(c.entries[b].player))));
   const list=`<ul>${names.map((id,i)=>{
@@ -38,7 +38,7 @@ function rankSection26(c,button,{canVote,preview,admin}){
         <b>${points} pts</b>${admin&&c.phase==="paused"&&place===1&&points?button("publish",l("Publish","Publier"),i,false):""}</li>`;
     }).join("")}</ul></section>`:"";
   return `<div class="rank-intro"><p>${rules} ${results?"":ties}</p>
-    ${start?button("sort",preview?l("Try ranking","Tester le classement"):mine?l("Edit my ranking","Modifier mon classement"):l("Rank the 20 nominees","Classer les 20 nominés"),"",false):""}
+    ${start?button("sort",preview?l("Try ranking","Tester le classement"):mine?l("Edit my ranking","Modifier mon classement"):l("Rank the "+c.slots+" nominees","Classer les "+c.slots+" nominés"),"",false):""}
     ${mine?`<details ${published||admin?"":"open"}><summary>✓ ${l("My saved ranking","Mon classement enregistré")}</summary>${list}</details>`:results?"":list}</div>${summary}`;
 }
 
