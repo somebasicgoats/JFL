@@ -66,10 +66,10 @@ function scoreTag(value,count){
   return `<b class="rating-tag" data-tone="${value>=8?"great":value>=7?"good":value>=5?"base":"low"}" title="${label}">${value.toFixed(1)}</b>`;
 }
 function formKey(simulation=false){
+  if(simulation)return `<details class="form-key"><summary>${phrase("How match ratings work","Calcul de la note du match")}</summary><p>${phrase("Ratings start at 6. Goals, assists, pass accuracy, shot efficiency and cards count. Defenders and keepers are judged on goals conceded while playing, clean sheets after 60 minutes and keeper saves. Form averages up to five recent league appearances. Friendlies are rated separately.","La note part de 6. Elle tient compte des buts, des passes décisives, de la précision des passes, des tirs et des cartons. Pour la défense et les gardiens, on compte les buts encaissés sur le terrain, les blanchissages après 60 minutes et les arrêts du gardien. La forme est la moyenne des cinq dernières apparitions en ligue. Les amicaux sont notés séparément.")}</p></details>`;
   const rules=phrase("Outfield players start at 6, with 1.4 per goal and 1 per assist. Keepers get 9.5 for a clean sheet, otherwise 9 minus 0.9 per goal conceded. Scores range from 1 to 10.",
     "Joueurs de champ : 6 points de base, 1,4 par but et 1 par passe. Gardiens : 9,5 pour un blanchissage, sinon 9 moins 0,9 par but encaissé. Notes de 1 à 10.");
-  const context=simulation?phrase("Only simulated league appearances count towards form. Keepers need 60 minutes for a clean sheet. Only goals conceded while on the pitch count.","Seuls les matchs de ligue simulés comptent pour la forme. Il faut jouer 60 minutes pour un blanchissage. Seuls les buts encaissés pendant la présence du gardien comptent."):
-    phrase("Only named entries in match reports count. A recorded clean sheet or primary GK position identifies a keeper. Goals against use the opposing score. Shared keeper duties without an individual clean sheet are left unrated. Missing games may skew the average.",
+  const context=phrase("Only named entries in match reports count. A recorded clean sheet or primary GK position identifies a keeper. Goals against use the opposing score. Shared keeper duties without an individual clean sheet are left unrated. Missing games may skew the average.",
     "Seules les fiches nominatives comptent. Un blanchissage inscrit ou le poste principal G indique un gardien. Le score adverse sert à estimer les buts encaissés. Si plusieurs gardiens sont inscrits, seuls les blanchissages individuels sont notés. Les fiches manquantes peuvent influencer la moyenne.");
   return `<details class="form-key"><summary>${phrase("How form is scored","Calcul de la forme")}</summary><p>${phrase("Form averages up to five recent rated entries in the selection.","La forme est la moyenne des cinq dernières notes disponibles de la sélection.")} ${rules} ${context}</p></details>`;
 }
@@ -84,21 +84,52 @@ function formPanel(name){
     ${formKey()}</section>`;
 }
 function shortDate(day){return new Intl.DateTimeFormat(loc(),{day:"numeric",month:"short"}).format(new Date(day+"T12:00:00"))}
+function goalsWhilePlaying(report,row){
+  const side=report.ids.indexOf(row.club);
+  return (report.events||[]).filter(e=>(!e.kind||e.kind==="goal")&&e.club===report.ids[1-side]&&
+    (row.starts?e.minute<=row.min:e.minute>90-row.min)).length;
+}
 function simulatedLineRating(report,row){
   if(!row.min)return null;
-  const side=report.ids.indexOf(row.club);
-  const conceded=report.events.filter(e=>(!e.kind||e.kind==="goal")&&e.club===report.ids[1-side]&&
-    (row.starts?e.minute<=row.min:e.minute>90-row.min)).length;
-  const keeper=row.pos==="GK";
-  if(keeper&&row.min<60&&!conceded)return null;
-  return performanceScore(row.g,row.a,keeper,row.cs>0,conceded);
+  const against=goalsWhilePlaying(report,row),clean=row.min>=60&&!against;
+  const {g=0,a=0,shots=0,pass=0,complete=0,saves=0,yc=0,rc=0}=row;
+  const distribution=pass?Math.min(1,pass/25)*(complete/pass-.75)*2:0;
+  const shooting=(shots?g/shots*.25:0)-Math.min(.4,Math.max(0,shots-g)*.06);
+  const defence=row.pos==="GK"?Math.min(2,saves*.23)-against*.48+(clean?1.1:0):
+    POS[row.pos]==="def"?(clean?.8:0)-against*.24:0;
+  const points=6+1.15*g+.85*a+distribution+shooting+defence-.35*yc-1.5*rc;
+  return Math.round(Math.max(1,Math.min(10,points))*10)/10;
+}
+function rateCareerLine(report,row){
+  row.rating=simulatedLineRating(report,row);
+  if(row.pos==="GK")row.cs=Number(row.min>=60&&!goalsWhilePlaying(report,row));
+}
+function refreshCareerRatings(c){
+  // Rebuild aggregates only where the save contains every appearance.
+  function recalc(reports,players){
+    const totals=new Map();
+    for(const report of reports)for(const row of report.box||[]){
+      rateCareerLine(report,row);
+      if(report.friendly||!row.min)continue;
+      const sum=totals.get(row.id)||{rating:0,cs:0,gp:0};
+      sum.rating+=row.rating;sum.cs+=row.cs||0;sum.gp++;
+      totals.set(row.id,sum);
+    }
+    for(const p of players){
+      const total=totals.get(p.id),stats=p.stats||p;
+      if(total&&total.gp===stats.gp)Object.assign(stats,total);
+    }
+  }
+  recalc([...c.matches,...c.friendlies],[...c.players,...c.opponents,...(c.seasonDepartures||[])]);
+  for(const season of c.seasons)recalc(season.matches||[],season.scorers||[]);
+  for(const row of c.latest?.box||[])rateCareerLine(c.latest,row);
 }
 function simulatedForms(c){
   const samples=new Map();
   for(const report of c.matches.slice().sort((a,b)=>b.date.localeCompare(a.date))){
     for(const row of report.box||[]){
       if(!samples.has(row.id))samples.set(row.id,[]);
-      samples.get(row.id).push({value:simulatedLineRating(report,row)});
+      samples.get(row.id).push({value:simulatedLineRating(report,row),report});
     }
   }
   return new Map([...samples].map(([id,values])=>[id,formSample(values)]));

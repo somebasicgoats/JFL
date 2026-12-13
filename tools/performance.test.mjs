@@ -65,9 +65,9 @@ test("Missing records and shared goalkeeper duties do not invent individual stat
 test("Only goals during a simulated keeper's time on the pitch count",()=>{
   const r={ids:["a","b"],events:[{minute:5,kind:"chance",club:"b"},{minute:30,kind:"goal",club:"a"},{minute:74,kind:"goal",club:"b"}]};
   const keeper={pos:"GK",club:"a",starts:1,min:60};
-  assert.equal(app.simulatedLineRating(r,keeper),9.5);
-  assert.equal(app.simulatedLineRating(r,{...keeper,min:45}),null);
-  assert.equal(app.simulatedLineRating(r,{...keeper,min:30,starts:0}),8.1);
+  assert.equal(app.simulatedLineRating(r,keeper),7.1);
+  assert.equal(app.simulatedLineRating(r,{...keeper,min:45}),6);
+  assert.equal(app.simulatedLineRating(r,{...keeper,min:30,starts:0}),5.5);
   assert.equal(app.simulatedLineRating(r,{...keeper,min:0}),null);
 });
 test("Fullbacks stay at the ends of the same defensive row",()=>{
