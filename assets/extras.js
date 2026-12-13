@@ -225,6 +225,70 @@ function shuffle(items){
   }
   return out;
 }
+// Draw a distinct pair before randomizing the side of the winning player.
+function duelRound(players){
+  const recent=recentQuestions.get("duel")||[];
+  let minGap=Infinity,pairs=[];
+  for(const key of ["g","a","ga","c","m"]){
+    const eligible=players.filter(p=>p[key]>0);
+    for(let i=0;i<eligible.length;i++)for(let j=i+1;j<eligible.length;j++){
+      const x=eligible[i],y=eligible[j],gap=Math.abs(x[key]-y[key]);
+      if(!gap||gap>minGap)continue;
+      if(gap<minGap){pairs=[];minGap=gap}
+      pairs.push({key,x,y,id:JSON.stringify([nk(x.n),nk(y.n)].sort())});
+    }
+  }
+  if(!pairs.length)return;
+  // Prefer a fresh opponent and a new category, without relaxing the gap.
+  const prefer=predicate=>{
+    const filtered=pairs.filter(predicate);
+    if(filtered.length)pairs=filtered;
+  };
+  for(const prev of recent)prefer(p=>p.id!==prev.id);
+  if(recent.length){
+    const prev=recent[0];
+    prefer(p=>p.key!==prev.key);
+    prefer(p=>![p.x.n,p.y.n].some(n=>prev.names.includes(n)));
+  }
+  const draw=list=>list[Math.floor(Math.random()*list.length)];
+  // Sample levels evenly so large groups with one or two goals don't dominate.
+  const key=draw([...new Set(pairs.map(p=>p.key))]);
+  const byLevel=new Map();
+  for(const pair of pairs.filter(p=>p.key===key)){
+    const high=Math.max(pair.x[key],pair.y[key]);
+    if(!byLevel.has(high))byLevel.set(high,[]);
+    byLevel.get(high).push(pair);
+  }
+  const {x,y,id}=draw(draw([...byLevel.values()]));
+  const options=shuffle([x.n,y.n]);
+  recentQuestions.set("duel",[{key,id,names:options},...recent].slice(0,8));
+  return {mode:"duel",key,answer:x[key]>y[key]?x.n:y.n,values:new Map([[x.n,x[key]],[y.n,y[key]]]),options};
+}
+function partnerRound(pick){
+  const scorers=new Map(),passers=new Map();
+  for(const g of S.games){
+    if(g.friendly)continue;
+    for(const e of g.events||[]){
+      if(e.og||!e.a||!e.s||isNA(e.a)||isNA(e.s)||nk(e.a)===nk(e.s))continue;
+      const scorer=nk(e.s),passer=nk(e.a);
+      passers.set(passer,e.a);
+      if(!scorers.has(scorer))scorers.set(scorer,{name:e.s,links:new Map()});
+      const links=scorers.get(scorer).links;
+      if(!links.has(passer))links.set(passer,[]);
+      links.get(passer).push(g);
+    }
+  }
+  const candidates=[];
+  for(const {name,links} of scorers.values()){
+    const wrong=[...passers].filter(([id])=>id!==nk(name)&&!links.has(id)).map(([,n])=>n);
+    if(wrong.length>=2)candidates.push({name,links,wrong});
+  }
+  const target=pick(candidates,r=>nk(r.name));if(!target)return;
+  const [id,games]=shuffle([...target.links])[0],answer=passers.get(id);
+  const others=shuffle(target.wrong).slice(0,2);
+  return {mode:"partner",scorer:target.name,answer,options:shuffle([answer,...others]),
+    g:shuffle(games)[0],count:games.length,eliminate:others[0],hint:false};
+}
 function newRound(mode){
   const players=agg(apps(),false).filter(r=>r.n&&!isNA(r.n)&&(r.ga+r.c>0));
   const random=list=>shuffle(list)[0];
@@ -234,47 +298,44 @@ function newRound(mode){
     if(item)recentQuestions.set(mode,[key(item),...history].slice(0,Math.min(5,Math.max(1,list.length-1))));
     return item;
   };
-  if(mode==="score"){
-    const g=pick(S.games,r=>r.id);if(!g)return;
-    const a=score(g,0),b=score(g,1),answer=a+" – "+b;
-    const wrong=new Set();
-    for(let i=0;i<4;i++)for(let j=0;j<4;j++)wrong.add(Math.max(0,a+i-1)+" – "+Math.max(0,b+j-1));
-    wrong.delete(answer);
-    return {mode,g,answer,options:shuffle([answer,...shuffle([...wrong]).slice(0,2)])};
-  }
-  if(mode==="duel"){
-    const key=random(["g","a","ga","c"].filter(k=>new Set(players.map(r=>r[k])).size>1));if(!key)return;
-    const x=pick(players,r=>r.n),y=random(players.filter(r=>r[key]!==x[key]));
-    return {mode,key,answer:x[key]>y[key]?x.n:y.n,values:new Map([[x.n,x[key]],[y.n,y[key]]]),options:shuffle([x.n,y.n])};
-  }
+  if(mode==="duel")return duelRound(players);
+  if(mode==="partner")return partnerRound(pick);
   const clue=r=>[r.g,r.a,r.c].join("/");
   const answer=pick(players.filter(r=>players.filter(x=>clue(x)===clue(r)).length===1),r=>r.n);
   if(!answer||players.length<2)return;
   return {mode,stats:answer,answer:answer.n,options:shuffle([answer.n,...shuffle(players.filter(r=>r!==answer)).slice(0,2).map(r=>r.n)])};
 }
 function funLabel(mode){
-  return {identity:phrase("Who am I?","Qui suis-je ?"),duel:phrase("Player duel","Duel de joueurs"),score:phrase("Guess the score","Devine le score")}[mode];
+  return {identity:phrase("Who am I?","Qui suis-je ?"),duel:phrase("Player duel","Duel de joueurs"),partner:phrase("Find the assist","Le bon duo")}[mode];
 }
 function roundHTML(mode){
   if(!loaded)return t("loading");
   if(question?.mode!==mode){question=newRound(mode);choice=-1}
   if(!question)return t("nostat");
-  const {stats,g,key,values,options,answer}=question;
+  const {stats,g,key,values,options,answer,scorer,hint,eliminate,count}=question;
   const answered=choice>=0,correct=options[choice]===answer;
+  const metric={g:t("goals"),a:t("assists"),ga:phrase("Goals + assists","Buts + passes"),c:t("cleansheets"),m:phrase("Player of the match awards","Titres de joueur du match")};
   const prompt=mode==="identity"?`<p>${phrase("Find the player from these competitive stats.","Retrouve le joueur grâce à ses stats en compétition.")}</p>
     <div class="clues">${["g","a","c"].map(k=>`<div><b>${stats[k]}</b>${t({g:"goals",a:"assists",c:"cleansheets"}[k])}</div>`).join("")}</div>`:
-    mode==="duel"?`<p>${phrase("Who has more in competitive play?","Qui en a le plus en compétition ?")}</p><h3>${key==="ga"?phrase("Goals + assists","Buts + passes"):t({g:"goals",a:"assists",c:"cleansheets"}[key])}</h3>`:
-    `<p>${fd(g.date)} · ${matchTypeLabel(g)}</p><h3>${esc(teamLabel(g.teams[0]))} × ${esc(teamLabel(g.teams[1]))}</h3>`;
-  return `${prompt}<div class="guesses">${options.map((value,i)=>`<button data-guess="${i}" ${answered?"disabled":""} class="${answered&&value===answer?"correct":choice===i?"wrong":""}">
-    ${mode==="duel"?leaguePortrait(value):""}${esc(value)}${answered&&values?" · "+values.get(value):""}</button>`).join("")}</div>
-    <div class="quiz-feedback" role="status">${answered?`<span>${correct?phrase("Correct!","Bien joué !"):phrase("Answer","Réponse")+" · "+esc(answer)} ${g?matchLink(g,phrase("Report","Fiche")):""}</span>
+    mode==="duel"?`<p>${phrase("Who has more in competitive play?","Qui en a le plus en compétition ?")}</p><h3>${metric[key]}</h3>`:
+    `<p>${phrase("Which of these players assisted a competitive goal by…","Qui a fait une passe décisive en compétition à…")}</p>
+    <h3 class="duo-target">${leaguePortrait(scorer)} ${esc(scorer)} ?</h3>`;
+  const buttons=options.map((value,i)=>{
+    const removed=hint&&value===eliminate;
+    return `<button data-guess="${i}" ${answered||removed?"disabled":""} class="${removed?"excluded":answered&&value===answer?"correct":choice===i?"wrong":""}">
+      ${mode==="identity"?"":leaguePortrait(value)}<span>${esc(value)}</span>${values?`<strong>${answered?values.get(value):"?"}</strong>`:""}</button>`;
+  }).join("");
+  const help=mode==="partner"&&!answered&&!hint?`<button id="pair-hint">${ic("wand",16)} ${phrase("Hint · Remove a wrong answer","Indice · Éliminer une réponse")}</button>`:"";
+  const proof=g?` · ${count} ${count===1?phrase("assist","passe décisive"):t("assists").toLowerCase()} · ${matchLink(g,phrase("View match","Voir le match"))}`:"";
+  return `${prompt}<div class="guesses mode-${mode}">${buttons}</div>${help}
+    <div class="quiz-feedback" role="status">${answered?`<span>${correct?phrase("Correct!","Bien joué !"):phrase("Answer","Réponse")+" · "+esc(answer)}${proof}</span>
     <button class="shortcut" id="quiz-next">${phrase("Next round","Manche suivante")} ${leagueArrow}</button>`:""}</div>`;
 }
 function playerQuiz(){
   return `<header><h2>${funLabel("identity")}</h2><button class="shortcut" data-go="fun">${t("fun")} ${leagueArrow}</button></header>${roundHTML("identity")}`;
 }
 function funPage(){
-  return screenIntro(t("fun"),"wand")+`<div class="arcade"><div class="fun-modes">${["identity","duel","score"].map((m,i)=>`<button data-round="${m}" aria-pressed="${m===funMode}">${ic(["user","users","ball"][i],20)} ${funLabel(m)}</button>`).join("")}</div>
+  return screenIntro(t("fun"),"wand")+`<div class="arcade"><div class="fun-modes">${["identity","duel","partner"].map((m,i)=>`<button data-round="${m}" aria-pressed="${m===funMode}">${ic(["user","users","ball"][i],20)} ${funLabel(m)}</button>`).join("")}</div>
     <section class="panel quiz"><header><h2>${funLabel(funMode)}</h2><small>JFL QUIZ</small></header>${roundHTML(funMode)}</section>
     <div class="fun-score">${[[phrase("Correct","Réussites"),wins+"/"+attempts],[phrase("Streak","Série"),streak],[phrase("Best streak","Record"),best]].map(([l,v])=>`<span>${l}<b>${v}</b></span>`).join("")}</div></div>`;
 }
@@ -283,6 +344,8 @@ function playRound(b){
   if(b.dataset.round){
     if(b.dataset.round===funMode)return;
     funMode=b.dataset.round;
+  }else if(b.id==="pair-hint"&&question?.mode==="partner"&&choice===-1){
+    question.hint=true;
   }else if(b.id==="quiz-next"){
     question=null;choice=-1;
   }else if(b.dataset.guess!==undefined&&choice===-1&&question?.mode===mode){

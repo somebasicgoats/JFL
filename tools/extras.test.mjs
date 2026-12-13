@@ -26,13 +26,45 @@ test("One-game teams appear, capitalization and home/away changes do not split r
  assert.equal(s.players.get("p1").g,5);
 });
 test("Every challenge offers one correct choice and duels avoid ties",()=>{
- for(const mode of ["score","identity","duel"]){
+ for(const mode of ["identity","duel"]){
    for(let i=0;i<40;i++){
      const q=app.newRound(mode);
      assert.equal(q.options.filter(v=>v===q.answer).length,1);
      if(q.values)assert.equal(q.values.get(q.answer),Math.max(...q.values.values()));
    }
  }
+});
+test("Duels select the closest positive totals, alternating pairs before reuse",()=>{
+ const pool=[1,2,5,6,9,10,50,0].map((g,i)=>({n:"P"+i,g,a:0,c:0,m:0}));
+ const recent=[];
+ for(let i=0;i<30;i++){
+  const q=app.duelRound(pool);
+  const [a,b]=q.options.map(n=>q.values.get(n));
+  assert.equal(Math.abs(a-b),1);
+  assert(Math.min(a,b)>0);
+  const id=q.options.slice().sort().join("/");
+  assert(!recent.includes(id));
+  recent.unshift(id);recent.length=Math.min(2,recent.length);
+ }
+ assert.equal(app.duelRound([pool[0],pool[7]]),undefined);
+ const sparse=app.duelRound([pool[0],pool[2],pool[6]]);
+ assert.equal(sparse.values.get(sparse.answer),5);
+});
+test("Partner choices exclude other real assistants and give a valid match link",()=>{
+ const link=(s,a,og=0)=>({s,a,og});
+ const fixture={id:1,events:[link("A","B"),link("A","C"),link("D","E"),link("E","F"),
+   link("A","A"),link("A","N/A"),link("A","F",1)]};
+ app.S={games:[fixture,{friendly:true,events:[link("A","E")]}]};
+ const q=app.partnerRound(rows=>rows.find(row=>row.name==="A"));
+ assert.equal(q.scorer,"A");
+ assert.equal(q.g,fixture);
+ assert.equal(q.options.length,3);
+ assert.equal(q.count,1);
+ assert.equal(q.options.filter(n=>["B","C"].includes(n)).length,1);
+ assert(["B","C"].includes(q.answer));
+ assert(q.options.includes(q.eliminate)&&q.eliminate!==q.answer);
+ assert(!q.options.includes("A"));
+ app.S={games};
 });
 test("Custom colors validate hex and calculate contrast",()=>{
  const validColor=vm.runInContext("validColor",app);

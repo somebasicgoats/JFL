@@ -41,6 +41,20 @@ html[data-theme=custom] #view .seg:not(.switches) button.on{background:var(--ac)
 #view .arcade .quiz h2{font-size:32px;color:white}
 .arcade .quiz h3{font:800 33px Barlow;margin:25px 0}
 .arcade .quiz p{font-size:16px}
+.arcade .duo-target,.arcade #pair-hint{display:flex;gap:12px;align-items:center;justify-content:center}
+.arcade .duo-target .portrait{width:56px;height:56px}
+.arcade #pair-hint{margin:18px auto 0;background:none;border:0;cursor:pointer;color:var(--ac);font-size:14px;font-weight:650;padding:7px}
+.arcade #pair-hint:hover{text-decoration:underline}
+.arcade .guesses .excluded{opacity:.42;text-decoration:line-through}
+.arcade .mode-duel button:disabled:not(.correct,.wrong){opacity:.8}
+.arcade .guesses:is(.mode-duel,.mode-partner) button{flex-direction:column;white-space:normal;overflow-wrap:anywhere;min-width:0;gap:12px;padding:20px 8px;background:var(--bg);border-radius:12px}
+.arcade .guesses:is(.mode-duel,.mode-partner) button.correct{background:#103c31}
+.arcade .guesses:is(.mode-duel,.mode-partner) button.wrong{background:#461d25}
+.arcade .mode-duel .portrait{width:80px;height:80px}
+.arcade .mode-duel strong{font:italic 800 42px/1 Barlow}
+.arcade .mode-partner .portrait{width:54px;height:54px}
+.arcade .quiz-feedback{line-height:1.6;text-align:left}
+.arcade #quiz-next{flex:none}
 .arcade .guesses button{min-height:70px;font-size:16px}
 .quiz .guesses button{display:flex;align-items:center;justify-content:center;gap:8px}
 .quiz .guesses .correct{background:#103c31;border-color:#63dfbc;color:#a1ffdb;opacity:1}
@@ -99,6 +113,10 @@ html[data-theme=custom] #view .seg:not(.switches) button.on{background:var(--ac)
   .arcade .quiz header{margin-inline:-14px;padding:20px}
   .arcade .guesses{flex-direction:column}
   .arcade .guesses button{width:100%;min-height:48px}
+  .arcade .guesses:is(.mode-duel,.mode-partner) button{flex-direction:row;justify-content:flex-start;padding:10px 12px;font-size:14px}
+  .arcade .guesses .portrait{width:42px;height:42px;flex:none}
+  .arcade .mode-duel strong{margin-left:auto;font-size:30px}
+  .arcade .quiz-feedback{flex-wrap:wrap}
   #palette-editor{padding:14px}
 }
 #view .crest.club-initials{display:grid;place-items:center;background:linear-gradient(130deg,color-mix(in srgb,var(--kit) 42%,#131721),#0d1219);color:#fff;clip-path:polygon(50% 0,95% 13%,92% 65%,78% 83%,50% 100%,22% 83%,8% 65%,5% 13%);font:italic 800 29px Barlow}
