@@ -6,6 +6,9 @@
   "functions": {
     "api/share.js": {
       "includeFiles": "{index.html,assets/*.webp,node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff}"
+    },
+    "api/image.js": {
+      "includeFiles": "index.html"
     }
   },
   "rewrites": [
