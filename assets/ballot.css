@@ -90,7 +90,13 @@ dialog.rank-modal[open]{display:flex;flex-direction:column;height:min(90dvh,810p
 .winners26 h2{font-size:clamp(20px,3vw,28px);color:#fff7e6;margin:3px 0 0;padding:0;border:0}
 .winners26 h2:before{display:none}
 .winners26 small{font:700 12px/1.4 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffda85}
-.gallery26{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+.gallery26{display:flex;overflow:hidden;touch-action:pan-y pinch-zoom}
+.gallery26 .award26{flex:0 0 100%;min-width:0;box-sizing:border-box;white-space:normal}
+.controls26:not([hidden]){display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px;color:#ffda85;font-variant-numeric:tabular-nums}
+.controls26 button{background:#ffffff0a;color:inherit;border:1px solid #ffd99242;border-radius:22px;min-width:44px;min-height:44px;padding:0 13px;cursor:pointer}
+.controls26 button:hover{background:#ffd99226}
+.ceremony li span{min-width:0;overflow-wrap:anywhere;text-align:right}
+.ceremony li:last-child:nth-child(even){grid-column:auto}
 .award26{display:flex;align-items:center;gap:15px;border:1px solid #ffd99242;border-radius:14px;background:linear-gradient(115deg,#ffcf6618,transparent 75%),#151619;padding:16px;text-align:left;color:#fff;cursor:pointer;transition:border-color .2s}
 .award26:hover,.award26:focus-visible{border-color:#ffd779;background-color:#26221b}
 .award26>svg{margin-left:auto;flex:none;color:#ffda85}

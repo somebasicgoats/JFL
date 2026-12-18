@@ -84,40 +84,18 @@ function awardName(id){
   if(id==="impact")return phrase("Impact substitute","Remplaçant décisif");
   return trophies[id]?phrase(...trophies[id]):id;
 }
+function results26(){
+  const season="60ba3869-6e74-4005-8567-e0871d4759b3";
+  return Object.keys(trophies).map(key=>leagueSettings["honour:"+season+":"+key]).filter(Boolean);
+}
 function ceremonyView(){
-  queueMicrotask(async()=>{
-    const ceremony=document.querySelector(".ceremony [data-count26]")?.closest(".ceremony");
-    if(!ceremony)return;
-    const {data}=await sb.rpc("jfl_ballot26");
-    if(!data||!ceremony.isConnected)return;
-    for(const item of ceremony.querySelectorAll("[data-count26]")){
-      const count=data.categories.find(c=>c.category===item.dataset.count26)?.slots;
-      if(count>1)item.textContent=item.textContent.replace(/^\d+/,String(count));
-    }
-  });
-  const rows=Object.entries(trophies).map(([key,[,,n]],index)=>{
-    let detail=phrase(n+" nominees",n+" nominés");
-    if(key==="scorer")detail=phrase("Goals","Buts");
-    if(key==="playmaker")detail=phrase("1 winner","1 gagnant");
-    if(key==="match")detail=phrase(n+" nominated matches",n+" matchs nominés");
-    if(["performance","goal"].includes(key))detail=n+" nominations";
-    if(key==="xi")detail=phrase("Teams A & B","Équipes A et B");
-    return `<li><b>${String(index+1).padStart(2,"0")}</b><strong>${awardName(key)}</strong><span data-count26="${key}">${detail}</span></li>`;
+  const rows=results26().map((a,i)=>{
+    const game=S.games.find(g=>String(g.id)===a.match);
+    const label=a.player?playerLink(a.player):esc(a.note||"");
+    return `<li><b>${String(i+1).padStart(2,"0")}</b><strong>${awardName(a.category)}</strong><span>${label}${game?"<br>"+matchLink(game):""}</span></li>`;
   }).join("");
-  return `<section class="ceremony">
-    <header><div class="eyebrow">${ic("trophy",20)} JFL · ${phrase("December 29, 2026","29 décembre 2026")}</div>
-    <h1>${phrase("JFL Awards","Lauréats JFL")} <em>2026</em></h1>
-    <p>${phrase("In person or on Discord. The league will confirm the format.","En présentiel ou sur Discord. La ligue confirmera le format.")}</p><button type="button" class="btn" data-switch="awards" data-value="ballot">${phrase("View ballot","Voir le bulletin")} →</button></header>
-    <div class="timeline">
-      <div>${phrase("Stats considered","Statistiques retenues")}<strong>${phrase("Aug 28 – Dec 11","28 août – 11 déc.")}</strong></div>
-      <div>${phrase("Candidate announcement","Annonce des candidats")}<strong>${phrase("December 11","11 décembre")}</strong></div>
-      <div>${phrase("Vote to select nominees","Vote pour élire les nominés")}<strong>${phrase("December 12–24","12 au 24 décembre")}</strong></div>
-    </div>
-    <ol>${rows}</ol>
-    <div class="card"><h2>${phrase("Eligibility","Admissibilité")}</h2>
-    <p>${phrase("Goalkeepers and defenders must play that position and have played a majority of their matches there.","Pour les prix du meilleur gardien et du meilleur défenseur, le joueur doit occuper ce poste et y avoir joué la majorité de ses matchs.")}</p>
-    ${phrase("Both teams of the season will be selected using the pots players chose on the league website.","Les équipes A et B du XI type seront composées selon les pots choisis sur le site de la ligue.")}</div>
-  </section>`;
+  return `<section class="ceremony"><header><div class="eyebrow">${ic("trophy",20)} JFL Awards</div>
+    <h1>${phrase("Winners","Lauréats")} <em>2026</em></h1></header><ol>${rows}</ol></section>`;
 }
 
 function seasonAwardsUI(){
@@ -245,9 +223,7 @@ function recentPanel(){
     <b>${score(g,0)} – ${score(g,1)}</b>${crest(g.teams[1],1)}<span>${esc(teamLabel(g.teams[1]))}</span></a></li>`).join("")}</ul>`;
 }
 function winners26(){
-  const season="60ba3869-6e74-4005-8567-e0871d4759b3";
-  // Only the publication action creates a public honour record.
-  const winners=Object.keys(trophies).map(key=>leagueSettings["honour:"+season+":"+key]).filter(Boolean);
+  const winners=results26();
   if(!winners.length)return "";
   const cards=winners.map(a=>{
     const game=S.games.find(g=>String(g.id)===a.match);
@@ -260,7 +236,10 @@ function winners26(){
   }).join("");
   return `<section class="winners26"><header>${ic("trophy",30)}<div><small>JFL &nbsp; / &nbsp; 2026</small>
     <h2>${phrase("Season winners","Lauréats de la saison")}</h2></div></header>
-    <div class="gallery26">${cards}</div></section>`;
+    <div class="gallery26">${cards}</div>
+    <div class="controls26"><button type="button" data-step="-1" aria-label="${phrase("Previous","Précédent")}">←</button>
+    <output aria-live="off"></output><button type="button" data-play></button>
+    <button type="button" data-step="1" aria-label="${phrase("Next","Suivant")}">→</button></div></section>`;
 }
 function homeView(){
   return stadium()+winners26()+managerInvite()+`<div class="league-grid">
@@ -302,7 +281,61 @@ function bindCrest(stage){
     if(e.key==="Home"){e.preventDefault();orient(0,0)}
   };
 }
+let stopAwards26=()=>{}, slide26=0, paused26=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function bindAwards26(view){
+  stopAwards26();
+  const rail=view.querySelector(".gallery26");
+  if(!rail)return;
+  const controls=rail.nextElementSibling, play=controls.querySelector("[data-play]");
+  const cards=[...rail.children], reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  controls.hidden=cards.length<2;
+  let visible=false,timer;
+  function schedule(){
+    clearTimeout(timer);
+    if(visible&&!paused26&&cards.length>1&&!document.hidden)
+      timer=setTimeout(()=>show(slide26+1),4500);
+  }
+  function show(index,animate=true){
+    slide26=(index+cards.length)%cards.length;
+    cards.forEach((card,i)=>{
+      card.inert=i!==slide26;
+      card.style.transition=animate&&!reduced?"transform .55s ease":"none";
+      card.style.transform="translateX(-"+slide26*100+"%)";
+    });
+    controls.querySelector("output").textContent=(slide26+1)+" / "+cards.length;
+    play.textContent=paused26?phrase("Play","Lecture"):"Pause";
+    schedule();
+  }
+  controls.onclick=e=>{
+    const b=e.target.closest("button");
+    if(!b)return;
+    if(b===play)paused26=!paused26;
+    show(slide26+Number(b.dataset.step||0));
+  };
+  let x,y;
+  rail.ontouchstart=e=>{x=e.touches[0].clientX;y=e.touches[0].clientY;clearTimeout(timer)};
+  rail.ontouchend=e=>{
+    const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
+    if(Math.abs(dx)>Math.max(40,Math.abs(dy)))show(slide26+(dx<0?1:-1));
+    else schedule();
+  };
+  rail.ontouchcancel=schedule;
+  rail.onfocusin=()=>{paused26=true;show(slide26)};
+  const observer=new IntersectionObserver(([entry])=>{
+    visible=entry.intersectionRatio>=.4;
+    schedule();
+  },{threshold:.4});
+  observer.observe(rail);
+  document.addEventListener("visibilitychange",schedule);
+  stopAwards26=()=>{
+    clearTimeout(timer);
+    observer.disconnect();
+    document.removeEventListener("visibilitychange",schedule);
+  };
+  show(slide26,false);
+}
 function bindHome(view){
+  bindAwards26(view);
   bindCrest(view.querySelector(".crest-stage"));
   function spinState(){
     const button=$("spin-toggle");
@@ -314,7 +347,7 @@ function bindHome(view){
   view.onclick=e=>{
     const b=e.target.closest("button");if(!b)return;
     if(b.id==="spin-toggle"){rotationPaused=!rotationPaused;spinState()}
-    if(b.dataset.result26){ballotCategory=b.dataset.result26;awardsPane="ballot"}
+    if(b.dataset.result26){awardsPane="ceremony"}
     if(b.id==="go-ceremony")awardsPane="ceremony";
     if(b.dataset.go==="leaders")sortKey=leaderMetric;
     if(b.dataset.rank){

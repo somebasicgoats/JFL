@@ -93,7 +93,6 @@ function organizeAdmin(view){
   const area=document.createElement("div");
   area.className="admin-area";
   area.innerHTML=`<div class="admin-heading"><div><small>${esc(config("league-name",t("app")))}</small><h1>Administration</h1></div>
-    <button class="btn ghost" data-ballot>${ic("trophy")} Vote 2026</button>
     <button class="btn" data-go="add">+ ${l("Add match","Ajouter un match")}</button></div>
     <div class="admin-layout"><div class="admin-menu">${groups.map(([id,name,icon])=>`<button data-section="${id}">${ic(icon,17)} ${esc(name)}</button>`).join("")}</div>
     <div class="admin-body"></div></div>`;
@@ -110,7 +109,6 @@ function organizeAdmin(view){
     if(first?.matches("details")&&id!=="setup")first.open=true;
   }
   menu.onclick=e=>{const b=e.target.closest("button");if(b)display(b.dataset.section)};
-  area.querySelector("[data-ballot]").onclick=()=>{awardsPane="ballot";document.querySelector('[data-t="stats"]')?.click()};
   const select=$("ap-sel"),row=select.closest(".row");
   const options=[...select.options];
   const controls=document.createElement("div");
