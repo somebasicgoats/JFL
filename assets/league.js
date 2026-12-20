@@ -174,7 +174,7 @@ let featuredId="",leaderMetric="g";
 let rotationPaused=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const leagueArrow='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
 function stadium(){
-  const season=seasonOf(today)||seasonOf(S.games[0]?.date)||{name:today.slice(0,4)};
+  const season=featuredSeason()||seasonOf(today)||seasonOf(S.games[0]?.date)||{name:today.slice(0,4)};
   const name=config("league-name","");
   const title=(!name||name==="Ligue New Korp / New Korp League")?
     phrase('New Korp <em>League</em>','Ligue <em>New Korp</em>'):esc(name);
@@ -207,14 +207,14 @@ function matchSpotlight(){
 }
 function ranksPanel(){
   const keys=[["g",t("goals")],["a",t("assists")],["ga",phrase("G + A","B + PD")],["c",phrase("Clean sheets","Blanchissages")],["m",phrase("MOTM","HDM")]];
-  const rows=topN(apps(),leaderMetric,5,false);
+  const rows=topN(apps().filter(e=>inSeason(e.d,featuredSeason()?.id)),leaderMetric,5,false);
   const list=rows.map(r=>{
     const rank=rows.findIndex(other=>other[leaderMetric]===r[leaderMetric])+1;
     return `<li><b>${rank}</b><span class="portrait">${ic("user",18)}${logo(config("photo:"+nk(r.n)),"leader-photo")}</span><span>${playerLink(r.n)} ${posTag(nk(r.n))}</span><strong>${r[leaderMetric]}</strong></li>`;
   }).join("");
-  return `<header><h2>${phrase("League leaders","Meneurs de la ligue")}</h2><button class="shortcut" data-go="leaders">${t("leaders")} ${leagueArrow}</button></header>
+  return `<header><h2>${phrase("League leaders","Meneurs de la ligue")} · ${esc(featuredSeason()?.name||"")}</h2><button class="shortcut" data-go="leaders">${t("leaders")} ${leagueArrow}</button></header>
     <div class="rank-tabs">${keys.map(([key,label])=>`<button data-rank="${key}" aria-pressed="${key===leaderMetric}">${esc(label)}</button>`).join("")}</div>
-    <ol>${list||t("none")}</ol>`;
+    <ol>${list||phrase("No results this season yet.","Aucun résultat pour cette saison.")}</ol>`;
 }
 function recentPanel(){
   return `<header><h2>${phrase("Recent matches","Matchs récents")}</h2><button class="shortcut" data-go="games">${phrase("See all","Tout voir")} ${leagueArrow}</button></header>

@@ -103,7 +103,7 @@ begin
     end loop;
     if mode='vs' and i=1 and side=array['N/A'] and jsonb_array_length(tm->'roster')=1 and coalesce(tm->>'captain','')='' and coalesce(tm->>'keeper','')='' then
      null;
-    elsif tm->>'captain'='N/A' or tm->>'keeper'='N/A' or not(coalesce(tm->>'captain','')=any(side) or (mode='vs' and oldgame.type='vs' and oldgame.teams->i->>'captain'='' and tm->>'captain'='')) or not(coalesce(tm->>'keeper','')=any(side)) or not exists(select from jsonb_array_elements(tm->'roster') a where a->>'status'='start') then raise exception 'Captain, starters and goalkeeper required';end if;
+    elsif not(coalesce(tm->>'captain','')='N/A' or coalesce(tm->>'captain','')=any(side) or (mode='vs' and oldgame.type='vs' and oldgame.teams->i->>'captain'='' and tm->>'captain'='')) or not(coalesce(tm->>'keeper','')='N/A' or coalesce(tm->>'keeper','')=any(side)) or not exists(select from jsonb_array_elements(tm->'roster') a where a->>'status'='start') then raise exception 'Captain, starters and goalkeeper required';end if;
     for ev in select value from jsonb_array_elements(b->'events') loop
      if coalesce(ev->>'t','') not in ('0','1') or jsonb_typeof(ev->'t')<>'number' or coalesce(ev->>'og','') not in ('0','1') or jsonb_typeof(ev->'og')<>'number' then raise exception 'Invalid goal';end if;
      if (ev->>'t')::int<>i then continue;end if;
@@ -120,7 +120,7 @@ begin
     tm:=b->'teams'->i;opp:=b->'teams'->(1-i);plist:='[]';
     for p in select value from jsonb_array_elements(tm->'roster') where value->>'status'<>'bench' loop
      nm:=p->>'n';
-     select plist||jsonb_build_array(jsonb_build_object('n',nm,'g',count(*) filter(where e->>'s'=nm and e->>'og'='0'),'a',count(*) filter(where e->>'a'=nm),'o',count(*) filter(where e->>'s'=nm and e->>'og'='1'),'c',case when nm=tm->>'keeper' and goals[2-i]=0 then 1 else 0 end,'keeper',nm=tm->>'keeper','captain',case when mode='vs' and tm->>'captain'='' and oldgame.teams->i->>'captain'='' then exists(select from jsonb_array_elements(oldgame.teams->i->'players') prev where prev->>'n'=nm and prev->>'captain'='true') else nm=tm->>'captain' end,'starter',p->>'status'='start')||jsonb_strip_nulls(jsonb_build_object('dribbles',p->'dribbles','attempts',p->'attempts','completed',p->'completed','tackles',p->'tackles'))) into plist from jsonb_array_elements(b->'events') e where (e->>'t')::int=i;
+     select plist||jsonb_build_array(jsonb_build_object('n',nm,'g',count(*) filter(where e->>'s'=nm and e->>'og'='0'),'a',count(*) filter(where e->>'a'=nm),'o',count(*) filter(where e->>'s'=nm and e->>'og'='1'),'c',case when nm<>'N/A' and nm=tm->>'keeper' and goals[2-i]=0 then 1 else 0 end,'keeper',nm<>'N/A' and nm=tm->>'keeper','captain',case when mode='vs' and tm->>'captain'='' and oldgame.teams->i->>'captain'='' then exists(select from jsonb_array_elements(oldgame.teams->i->'players') prev where prev->>'n'=nm and prev->>'captain'='true') else nm<>'N/A' and nm=tm->>'captain' end,'starter',p->>'status'='start')||jsonb_strip_nulls(jsonb_build_object('dribbles',p->'dribbles','attempts',p->'attempts','completed',p->'completed','tackles',p->'tackles'))) into plist from jsonb_array_elements(b->'events') e where (e->>'t')::int=i;
     end loop;
     teams:=teams||jsonb_build_array(jsonb_build_object('name',case when mode='vs' then (array['Sec 5','Sec 4'])[i+1] else (array['Team A','Team B'])[i+1] end,'label',tm->>'label','color',tm->>'color','players',plist,'shots',(tm->>'shots')::int,'saves',(opp->>'shots')::int-normal[2-i],'keeper',tm->>'keeper','captain',tm->>'captain'));
    end loop;

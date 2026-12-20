@@ -91,7 +91,7 @@ function playerForm(name,filterGame=g=>!g.friendly){
 function passesFilters(g){
   return !!g.friendly===filter.startsWith("friendly")&&
     (filter==="all"||filter==="friendly"||filter===g.type||filter==="friendly-"+g.type)&&
-    inPeriod(g.date,statsPeriod)&&inSeason(g.date,seasonFilter)&&
+    inPeriod(g.date,statsPeriod)&&inSeason(g.date,statsSeason())&&
     (!dateRange.from||g.date>=dateRange.from)&&(!dateRange.to||g.date<=dateRange.to);
 }
 function scoreTag(value,count){
@@ -184,7 +184,7 @@ function boxScore(g,i){
   for(const [key,r] of lineup)if(r.status!=="bench"&&!participants.has(key))rows.push({...r,g:0,a:0,c:0});
   const lines=rows.map(p=>{
     const r=p.n&&lineup.get(nk(p.n));
-    const roles=[p.n&&(side?side.captain===p.n:p.captain)&&phrase("Captain","Capitaine"),
+    const roles=[p.n&&!isNA(p.n)&&(side?side.captain===p.n:p.captain)&&phrase("Captain","Capitaine"),
       p.n&&(p.keeper||side?.keeper===p.n)&&phrase("Keeper","Gardien"),
       r?.status==="sub"&&phrase("Came on","Entré en jeu")+(r.entry!=null?" · "+J27.elapsed(r.entry):"")].filter(Boolean);
     const rating=ratingDetail({p,b:against,tm:team,g});
