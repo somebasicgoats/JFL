@@ -119,7 +119,7 @@ const J27=(()=>{
   return '<div class="jsides">'+form.teams.map((tm,i)=>{
    const other=form.teams[1-i],stops=other.shots-normal(form,1-i),rate=pct(stops,other.shots);
    return '<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3>'+
-   btn("goal:"+i,L("+ Goal","+ But"),"primary full")+btn("panel:team",L("+ Late arrival","+ Arrivée en cours de match"),"full")+'<div class="jrow">'+btn("minus:"+i,"−")+input("shots:"+i,"number",tm.shots,L("Shots on target","Tirs cadrés"),'min="0" max="999" inputmode="numeric"')+btn("plus:"+i,"+")+'</div><p>'+esc(tm.keeper)+' · '+stops+' '+L("saves","arrêts")+' · '+(rate==null?"—":rate+"%")+'</p></section>';
+   btn("goal:"+i,L("+ Goal","+ But"),"primary full")+btn("arrival:"+i,L("+ Late arrival","+ Arrivée en cours de match"),"full")+'<div class="jrow">'+btn("minus:"+i,"−")+input("shots:"+i,"number",tm.shots,L("Shots on target","Tirs cadrés"),'min="0" max="999" inputmode="numeric"')+btn("plus:"+i,"+")+'</div><p>'+esc(tm.keeper)+' · '+stops+' '+(stops===1?L("save","arrêt"):L("saves","arrêts"))+' · '+(rate==null?"—":rate+"%")+'</p></section>';
   }).join("")+'</div><p class="hint">'+L("Goals add a shot automatically, except own goals. Use + for saved shots. One keeper per team for the entire match.","Un but ajoute un tir cadré, sauf un CSC. Utilise + pour un tir arrêté. Un gardien par équipe pour tout le match.")+'</p>'+
   '<section class="card"><h2>'+L("Goals","Buts")+'</h2>'+form.events.map((e,j)=>'<div class="jline"><b>'+(e.sec!=null?elapsed(e.sec):'—')+'</b><span>'+esc(e.s)+(e.og?' · '+t("og"):'')+' · '+kind(e.kind)+(e.sec!=null?' · '+exact(Date.parse(room.started)+1000*e.sec):'')+(e.a?'<br>'+L("Assist","Passe")+' · '+esc(e.a):'')+'</span>'+btn("correct:"+j,L("Edit","Modifier"))+btn("delete:"+j,"×")+'</div>').reverse().join("")+'</section>';
  }
@@ -148,7 +148,7 @@ const J27=(()=>{
    if(goal.a===goal.s)return;
    if(goal.m!=null){
     goal.sec=goal.m===e.m&&e.sec!=null?e.sec:Math.max(0,goal.m-1)*60;
-    if(goal.sec>(form.duration??seconds())){d.querySelector("p").textContent=L("Minute outside match time.","Minute hors de la durée du match.");return}
+    if(goal.sec>(form.duration??seconds())||form.teams[i].roster.some(p=>[goal.s,goal.a].includes(p.n)&&p.entry!=null&&goal.sec<p.entry&&!((Math.floor(goal.sec/60)===Math.floor(p.entry/60))&&goal.sec%60===0))){d.querySelector("p").textContent=L("Check the match and player entry times.","Vérifie la durée du match et l’heure d’entrée du joueur.");return}
    }
    const b=clone(form);if(index<0)b.events.push(goal);else b.events[index]=goal;
    b.teams[i].shots+=normal(b,i)-normal(form,i);
@@ -162,10 +162,37 @@ const J27=(()=>{
  function individual(){
   return '<p class="hint">'+L("Optional. Leave unknown stats blank. Zero means a stat was tracked.","Facultatif. Laisse les données inconnues vides. Zéro signifie que la statistique a été suivie.")+'</p><div class="jsides">'+form.teams.map((tm,i)=>'<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3>'+tm.roster.map((p,j)=>p.status==='bench'?'':'<div class="jline"><span>'+esc(p.n)+'<small>'+L("Dribbles / Tackles / Passes","Dribbles / Tacles / Passes")+'</small><b>'+(p.dribbles??"—")+' / '+(p.tackles??"—")+' / '+(p.attempts?pct(p.completed,p.attempts)+"%":"—")+'</b></span>'+btn("player:"+i+":"+j,L("Enter","Saisir"))+'</div>').join("")+'</section>').join("")+'</div>';
  }
+ function arrival(i){
+  const tm=form.teams[i],d=document.createElement("dialog");dialog=d;d.className="j27 jdialog";
+  const taken=new Set([...players(tm),...form.teams[1-i].roster.map(p=>p.n)].map(nk));
+  const bench=tm.roster.filter(p=>p.status==="bench").map(p=>p.n);
+  const choices=pool().filter(n=>!taken.has(nk(n))&&!bench.includes(n));
+  const at=room.live&&!form.ended?seconds():null;
+  d.innerHTML='<form><h2>'+esc(tm.label)+'</h2><p>'+L("Add a substitute or a late arrival.","Faire entrer un remplaçant ou un joueur arrivé en retard.")+'</p>'+
+   pick("enter",[...bench.map(n=>[n,n+" · "+L("Bench","Banc")]),...choices,["__new",L("+ New name","+ Nouveau nom")]],"",t("player"),L("Choose…","Choisir…"))+
+   '<div hidden>'+input("newName","text","",L("Name","Nom"),'maxlength="64" placeholder="A. Smith"')+'</div>'+
+   input("entryMinute","number",at==null?"":Math.floor(at/60)+1,L("Minute of entry","Minute d’entrée"),'min="1" max="1440"')+
+   '<p role="alert"></p><div class="jrow">'+btn("cancel",L("Cancel","Annuler"))+'<button class="jbtn primary">'+L("Add to match","Faire entrer")+'</button></div></form>';
+  document.body.append(d);
+  const f=d.firstElementChild,sel=f.querySelector("select"),name=f.querySelector('[data-jfield="newName"]'),when=f.querySelector('[data-jfield="entryMinute"]'),notice=f.querySelector('[role=alert]');
+  sel.required=true;sel.onchange=()=>{name.closest("div").hidden=sel.value!=="__new";name.required=sel.value==="__new"};
+  d.querySelector("[data-jdo]").onclick=()=>d.close();d.onclose=()=>{dialog=null;d.remove()};
+  f.onsubmit=async e=>{
+   e.preventDefault();if(busy)return;
+   const n=sel.value==="__new"?name.value.trim().replace(/\s+/g," "):sel.value;
+   if(sel.value==="__new"&&(!NAME_RE.test(n)||pool().some(x=>nk(x)===nk(n)))){notice.textContent=L("Select an existing player or enter a new name like A. Smith.","Choisis un joueur existant ou entre un nouveau nom comme A. Smith.");return}
+   const entry=when.value===""?null:at!=null&&+when.value===Math.floor(at/60)+1?at:(+when.value-1)*60;
+   if(entry!=null&&entry>(form.duration??seconds())){notice.textContent=L("Check the entry minute.","Vérifie la minute d’entrée.");return}
+   const b=clone(form),roster=b.teams[i].roster,found=roster.find(p=>p.n===n);
+   if(found)Object.assign(found,{status:"sub",entry});else roster.push({n,status:"sub",entry});
+   if(await save(b)){d.close();msg(n+" · "+tm.label+(entry!=null?" · "+elapsed(entry):""))}
+   else if(d.open)notice.textContent=L("Save failed. Retry.","Échec. Réessaie.");
+  };d.showModal();
+ }
  function statDialog(i,j){
   const d=document.createElement("dialog");dialog=d;d.className="j27 jdialog";
   const p=form.teams[i].roster[j];
-  d.innerHTML='<form><h2>'+esc(p.n)+'</h2>'+Object.keys(optional).map(k=>'<div class="jrow">'+btn("less:"+k,"−")+input(k,"number",p[k]??"",L(...optional[k]),'min="0" max="9999" inputmode="numeric" placeholder="—"')+btn("more:"+k,"+")+'</div>').join("")+'<p role="status"></p><div class="jrow">'+btn("cancel",L("Cancel","Annuler"))+'<button class="jbtn primary">'+t("save")+'</button></div></form>';
+  d.innerHTML='<form><h2>'+esc(p.n)+'</h2>'+Object.keys(optional).map(k=>'<div class="jrow">'+btn("less:"+k,"−")+input(k,"number",p[k]??"",L(...optional[k]),'min="0" max="9999" inputmode="numeric" placeholder="—"')+btn("more:"+k,"+")+'</div>').join("")+'<p role="status"></p><div class="jrow">'+btn("cancel",L("Cancel","Annuler"))+'<button class="jbtn primary">'+L("Save stats","Enregistrer les stats")+'</button></div></form>';
   document.body.append(d);const f=d.firstElementChild,get=k=>f.querySelector('[data-jfield="'+k+'"]');
   function preview(){
    const a=get("attempts").value,c=get("completed").value,bad=(a==="")!==(c==="")||+c>+a;
@@ -258,6 +285,7 @@ const J27=(()=>{
    tm.roster.push({n,status:room?"sub":"start",entry:room?.live&&!form.ended?seconds():null});
   }
   if(a==="drop"){const n=tm.roster[j].n;if(n===tm.captain||n===tm.keeper)return msg(L("Reassign the role first.","Réattribue son rôle avant de le retirer."));tm.roster.splice(j,1)}
+  if(a==="arrival")return arrival(i);
   if(a==="player")return statDialog(i,j);
   if(a==="goal")return goalDialog(i);
   if(a==="correct")return goalDialog(b.events[i].t,i);
@@ -282,6 +310,7 @@ const J27=(()=>{
   else if(k==="friendly")b.friendly=v==="1";
   else if(k==="minutes")b.duration=+v*60;
   else if(tm)tm[k]=v;else b[k]=v;
+  if(!room&&["label","date","time","minutes"].includes(k)){form=b;return}
   await save(b);
  }
  async function poll(box){
@@ -309,7 +338,7 @@ const J27=(()=>{
    if(room?.live&&!form?.ended&&$("jclock"))$("jclock").textContent=elapsed(seconds());
    if(++ticks%2===0&&!reading){reading=true;try{await poll(box)}finally{reading=false}}
   },1000);
-  if(game&&room?.id!==game.id&&S.edit){S.edit=null;send("edit",null,game.id);return}
+  if(game&&S.edit){practice=false;S.edit=null;send("edit",null,game.id);return}
   draw();poll(box);
  }
  function demo(){if(room&&!practice)return toast(L("Leave the active sheet first.","Quitte d’abord la feuille active."));form=newForm();practice=true;mode="live";room=null;S.edit=null;tab="add";render();window.scrollTo(0,0)}
