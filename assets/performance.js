@@ -44,6 +44,7 @@ function formSample(values){
   return {rated,mean:rated.length?Math.round(rated.reduce((sum,r)=>sum+r.value,0)*10/rated.length)/10:null};
 }
 function keeperLine(p){
+  if(typeof p.keeper==="boolean")return p.keeper;
   return (+p.c>0||primaryOf(nk(p.n))==="GK");
 }
 function lineRating({p,b,tm}){
@@ -148,11 +149,11 @@ function boxScore(g,i){
     return `<tr><td><div class="box-name">${named?leaguePortrait(p.n):""}<span>${named?playerLink(p.n):phrase("Unassigned","Non attribué")}
     ${named&&g.motm&&nk(g.motm)===nk(p.n)?ic("star",14):""}${+p.o?" · "+p.o+" "+t("og"):""}
     <small>${named?posTag(nk(p.n)):""} ${named&&groupFor(nk(p.n))?groupLink(groupFor(nk(p.n))):""}</small></span></div></td>
-    <td>${+p.g||0}</td><td>${+p.a||0}</td><td>${+p.c||"–"}</td><td>${scoreTag(value)}</td></tr>`;
+    <td>${+p.g||0}</td><td>${+p.a||0}</td><td>${+p.c||"–"}</td><td>${scoreTag(value)}</td><td>${p.dribbles??"—"}</td><td>${p.tackles??"—"}</td><td>${p.attempts!=null?p.completed+"/"+p.attempts+(p.attempts?" · "+Math.round(1000*p.completed/p.attempts)/10+"%":""):"—"}</td></tr>`;
   }).join("");
   return `<section class="boxscore"><h3>${crest(team,i)} ${esc(teamLabel(team))}</h3>
     <div class="table-scroll" tabindex="0"><table><thead><tr><th>${t("player")}</th><th title="${t("goals")}">${phrase("G","B")}</th>
-    <th title="${t("assists")}">${phrase("A","PD")}</th><th title="${t("cleansheets")}">${t("csa")}</th><th>${phrase("Score","Note")}</th></tr></thead>
+    <th title="${t("assists")}">${phrase("A","PD")}</th><th title="${t("cleansheets")}">${t("csa")}</th><th>${phrase("Score","Note")}</th><th>Dribbles</th><th>${phrase("Tackles","Tacles")}</th><th>Passes</th></tr></thead>
     <tbody>${rows}</tbody></table></div></section>`;
 }
 function teamsBox(g){return `<div class="team-boxes">${boxScore(g,0)+boxScore(g,1)}</div>${formKey()}`}
@@ -164,7 +165,7 @@ function fixtureScore(g,large=false){
 // A partially timed sequence must keep its recorded order.
 function goalSequence(g){
   const events=(g.events||[]).slice();
-  return events.every(e=>e.m!=null&&e.m!==""&&Number.isFinite(+e.m))?events.sort((a,b)=>a.m-b.m):events;
+  return events.every(e=>e.m!=null&&e.m!==""&&Number.isFinite(+e.m))?events.sort((a,b)=>a.m-b.m||(a.sec||0)-(b.sec||0)):events;
 }
 function winningComeback(g,goals){
   if(goals[0]===goals[1])return null;
@@ -215,7 +216,7 @@ function reportPage(g){
   <article class="report"${matchBannerColors(g)}><header class="match-hero">
     <div class="report-meta">${competitionLink(g.type,matchTypeLabel(g))}<time>${fd(g.date)}</time></div>
     ${fixtureScore(g,true)}<div class="report-tools">${shareControl(g)}${isAdmin?`<button id="report-edit" class="btn">${ic("edit")} ${t("editg")}</button>`:""}</div></header>
-    <div class="report-grid"><section class="card events"><h2>${t("vtl")}</h2>${tlHTML(g)}</section>
+    ${J27.report(g)}<div class="report-grid"><section class="card events"><h2>${t("vtl")}</h2>${tlHTML(g)}</section>
     <div>${star}${gameSummary(g)}${g.match_notes?`<section class="card"><h2>${phrase("Match notes","Notes du match")}</h2><p class="plain-text">${esc(g.match_notes)}</p></section>`:""}</div></div>
     <section class="card"><h2>${phrase("Player performances","Performances individuelles")}</h2>${teamsBox(g)}</section>${chatPanel(g)}</article>`;
 }

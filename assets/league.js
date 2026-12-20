@@ -242,7 +242,7 @@ function winners26(){
     <button type="button" data-step="1" aria-label="${phrase("Next","Suivant")}">→</button></div></section>`;
 }
 function homeView(){
-  return stadium()+winners26()+managerInvite()+`<div class="league-grid">
+  return stadium()+J27.promo()+winners26()+managerInvite()+`<div class="league-grid">
     <section class="panel spotlight">${matchSpotlight()}</section>
     <section class="panel rankings">${ranksPanel()}</section>
     <section class="panel recent">${recentPanel()}</section>
@@ -347,6 +347,8 @@ function bindHome(view){
   view.onclick=e=>{
     const b=e.target.closest("button");if(!b)return;
     if(b.id==="spin-toggle"){rotationPaused=!rotationPaused;spinState()}
+    if(b.id==="demo27"){J27.demo();return}
+    if(b.id==="challenges27")awardsPane="challenges";
     if(b.dataset.result26){awardsPane="ceremony"}
     if(b.id==="go-ceremony")awardsPane="ceremony";
     if(b.dataset.go==="leaders")sortKey=leaderMetric;
@@ -355,7 +357,7 @@ function bindHome(view){
       view.querySelector(".rankings").innerHTML=ranksPanel();
       view.querySelector(`[data-rank="${leaderMetric}"]`).focus({preventScroll:true});
     }
-    if(b.dataset.step){
+    if(b.dataset.step&&!b.closest(".controls26")){
       const index=Math.max(0,S.games.findIndex(g=>g.id===featuredId));
       featuredId=S.games[index+Number(b.dataset.step)]?.id;
       view.querySelector(".spotlight").innerHTML=matchSpotlight();
