@@ -347,7 +347,7 @@ function bindHome(view){
   view.onclick=e=>{
     const b=e.target.closest("button");if(!b)return;
     if(b.id==="spin-toggle"){rotationPaused=!rotationPaused;spinState()}
-    if(b.id==="demo27"){J27.demo();return}
+    
     if(b.id==="challenges27")awardsPane="challenges";
     if(b.dataset.result26){awardsPane="ceremony"}
     if(b.id==="go-ceremony")awardsPane="ceremony";

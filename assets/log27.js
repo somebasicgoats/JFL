@@ -12,7 +12,7 @@ const J27=(()=>{
    const label=s.closest("label")?.firstChild.textContent.trim()||s.options[0]?.text||t("player");
    const caption=o=>o.text.trim()||label;
    function item(o){
-    if(!o.value||o.value==="__new")return '<span>'+esc(caption(o))+'</span>';
+    if(!o.value||isNA(o.value)||o.value==="__new")return '<span>'+esc(caption(o))+'</span>';
     const n=o.value,full=fullName(n);
     return portrait(n)+'<span>'+esc(full)+(caption(o)!==full?'<small>'+esc(caption(o))+'</small>':'')+'</span>';
    }
@@ -34,7 +34,7 @@ const J27=(()=>{
     const hint=L("Search by first or last name","Chercher par prénom ou nom");
     d.innerHTML='<header><strong>'+esc(label)+'</strong><button type="button" class="jbtn" aria-label="'+L("Close","Fermer")+'">×</button></header><input type="search" autocomplete="off" aria-label="'+hint+'" placeholder="'+hint+'"><small role="status"></small><div class="jplist"></div>';
     const input=d.querySelector("input"),list=d.lastElementChild;
-    const rows=[...s.options].filter(o=>!o.disabled&&(o.value||s.dataset.jfield==="a"||s.matches(".pnsel,.es,.ea"))).map(o=>({o,key:fold(o.value+" "+caption(o)+" "+(o.value?fullName(o.value):""))}));
+    const rows=[...s.options].filter(o=>!o.disabled&&(o.value||s.dataset.jfield==="a"||s.matches(".pnsel,.es,.ea"))).map(o=>({o,key:fold((isNA(o.value)?"na ":"")+o.value+" "+caption(o)+" "+(o.value?fullName(o.value):""))}));
     function renderList(){
      const terms=fold(input.value).split(" ");
      const found=rows.filter(r=>r.o.value==="__new"||terms.every(k=>r.key.includes(k)));
@@ -117,7 +117,7 @@ const J27=(()=>{
  const dates=c=>[c[0],c[1]].map(d=>new Date("2027-"+d+"T12:00:00Z").toLocaleDateString(L("en-CA","fr-CA"),{day:"numeric",month:"short",timeZone:"America/Toronto"})).join(" – ");
  function promo(){
   const c=challenges[challengeIndex()];
-  return '<section class="j27 jpromo"><div><small>JFL / 2027</small><h2>'+L("2027 season challenges","Défis de la saison 2027")+'</h2><p>'+L("Full rosters, captains, shot tracking and live match logging.","Effectifs complets, capitaines, tirs cadrés et saisie en direct.")+'</p><button type="button" class="jbtn" id="demo27">'+L("Try live logging","Simuler un match")+'</button></div><button class="jfeature" data-go="stats" id="challenges27"><small>'+dates(c)+'</small><strong>'+L(c[3],c[4])+' →</strong>'+L("View all six challenges","Voir les six défis")+'</button></section>';
+  return '<section class="j27 jpromo"><div><small>JFL / 2027</small><h2>'+L("2027 season challenges","Défis de la saison 2027")+'</h2><p>'+L("Full rosters, captains, shot tracking and live match logging.","Effectifs complets, capitaines, tirs cadrés et saisie en direct.")+'</p></div><button class="jfeature" data-go="stats" id="challenges27"><small>'+dates(c)+'</small><strong>'+L(c[3],c[4])+' →</strong>'+L("View all six challenges","Voir les six défis")+'</button></section>';
  }
  function events(){
   const entries=apps().filter(e=>e.tracked);
@@ -163,6 +163,8 @@ const J27=(()=>{
  const input=(id,type,v,label,extra="")=>'<label>'+label+'<input data-jfield="'+id+'" type="'+type+'" value="'+esc(v)+'" '+extra+'></label>';
  const btn=(action,title,css="")=>'<button type="button" class="jbtn '+css+'" data-jdo="'+action+'">'+title+'</button>';
  const pool=()=>[...new Map([...names(),...S.accts.map(a=>a.name),...form.teams.flatMap(t=>t.roster.map(p=>p.n))].filter(n=>n&&!isNA(n)).map(n=>[nk(n),n])).values()].sort((a,b)=>a.localeCompare(b));
+ const unknown=()=>["N/A",L("N/A · Unknown player","N/A · Joueur non identifié")];
+ const includeUnknown=names=>[unknown(),...names.filter(n=>!isNA(n))];
  const players=tm=>tm.roster.filter(p=>p.status!=="bench").map(p=>p.n);
  const msg=x=>{if($("jnotice"))$("jnotice").textContent=x;else toast(x)};
  const newForm=()=>({type:"scrimmage",friendly:false,notes:"",date:date(Date.now()),time:"12:00",motm:"",teams:TYPES.scrimmage.teams.map((n,i)=>({label:tn(n),color:defaultColor(n,i),captain:"",keeper:"",shots:0,roster:[]})),events:[]});
@@ -194,8 +196,8 @@ const J27=(()=>{
   pick("captain:"+i,choices,tm.captain,L("Captain","Capitaine"),L("Select captain","Choisir le capitaine"))+
   pick("keeper:"+i,choices,tm.keeper,L("Goalkeeper","Gardien"),L("Select keeper","Choisir le gardien"))+
   '<div class="jline"><strong>'+L("Squad","Effectif")+' · '+tm.roster.length+'</strong><span>'+players(tm).length+' '+L("played","en jeu")+'</span></div>'+
-  tm.roster.map((p,j)=>'<div class="jline jroster">'+portrait(p.n)+'<span>'+esc(p.n)+(p.status==="sub"&&p.entry!=null?' · '+elapsed(p.entry):'')+(p.n===tm.captain?' · C':'')+(p.n===tm.keeper?' · '+L("GK","G"):'')+'</span><select aria-label="'+esc(p.n)+'" data-jfield="status:'+i+':'+j+'">'+options(Object.entries(statuses).map(([k,v])=>[k,L(...v)]),p.status)+'</select>'+btn("drop:"+i+":"+j,"×")+'</div>').join("")+
-  pick("add:"+i,choices.filter(n=>!mine.has(nk(n))),"",L("Add player","Ajouter un joueur"),L("Select a player…","Choisir un joueur…"))+
+  tm.roster.map((p,j)=>'<div class="jline jroster">'+portrait(p.n)+'<span>'+esc(p.n)+(p.status==="sub"&&p.entry!=null?' · '+elapsed(p.entry):'')+(p.n===tm.captain?' · C':'')+(p.n===tm.keeper?' · '+L("GK","G"):'')+'</span><select aria-label="'+esc(p.n)+'" data-jfield="status:'+i+':'+j+'">'+options(Object.entries(statuses).filter(([k])=>!isNA(p.n)||k!=="bench").map(([k,v])=>[k,L(...v)]),p.status)+'</select>'+btn("drop:"+i+":"+j,"×")+'</div>').join("")+
+  pick("add:"+i,[...(mine.has("n/a")?[]:[unknown()]),...choices.filter(n=>!mine.has(nk(n)))],"",L("Add player","Ajouter un joueur"),L("Select a player…","Choisir un joueur…"))+
   btn("new:"+i,L("+ New name","+ Nouveau nom"))+'</section>';
  }
  const goals=(b,i)=>b.events.filter(e=>(e.og?1-e.t:e.t)===i).length;
@@ -211,7 +213,7 @@ const J27=(()=>{
  }
  function review(){
   return '<section class="card"><h2>'+L("Match review","Bilan du match")+'</h2>'+form.teams.map((tm,i)=>'<p><b>'+esc(tm.label)+'</b> · '+players(tm).length+' '+L("players","joueurs")+' · '+tm.shots+' '+L("shots on target","tirs cadrés")+'</p>').join("")+
-   (form.friendly?'':'<h3>'+t("motm")+'</h3><div class="jchoices">'+form.teams.flatMap((tm,i)=>players(tm).map(n=>btn("star:"+i+":"+tm.roster.findIndex(p=>p.n===n),portrait(n)+esc(fullName(n))+'<small>'+esc(tm.label)+' · '+form.events.filter(e=>e.s===n&&!e.og).length+' '+t("gs")+' · '+form.events.filter(e=>e.a===n).length+' '+t("as_")+'</small>',form.motm===n?"chosen":""))).join("")+btn("clear",L("No award","Sans attribution"),!form.motm?"chosen":"")+'</div>')+
+   (form.friendly?'':'<h3>'+t("motm")+'</h3><div class="jchoices">'+form.teams.flatMap((tm,i)=>players(tm).filter(n=>!isNA(n)).map(n=>btn("star:"+i+":"+tm.roster.findIndex(p=>p.n===n),portrait(n)+esc(fullName(n))+'<small>'+esc(tm.label)+' · '+form.events.filter(e=>e.s===n&&!e.og).length+' '+t("gs")+' · '+form.events.filter(e=>e.a===n).length+' '+t("as_")+'</small>',form.motm===n?"chosen":""))).join("")+btn("clear",L("No award","Sans attribution"),!form.motm?"chosen":"")+'</div>')+
    '<label>'+L("Match notes","Notes du match")+'<textarea maxlength="3000" data-jfield="notes">'+esc(form.notes)+'</textarea></label>'+
    (room.live&&!form.ended?"":btn("finish",practice?L("Finish practice","Terminer la simulation"):room.editing?L("Save corrections","Enregistrer les corrections"):L("Publish final score","Publier le résultat"),"primary full"))+'</section>';
  }
@@ -220,8 +222,8 @@ const J27=(()=>{
   const e=form.events[index]||{sec:time,m:time==null?"":Math.floor(time/60)+1,s:"",a:"",og:0,kind:""};
   const d=document.createElement("dialog");d.className="j27 jdialog";dialog=d;
   d.innerHTML='<form><h2>'+esc(form.teams[i].label)+'</h2>'+input("m","number",e.m??"",L("Minute","Minute"),'min="0" max="1440"')+
-   pick("s",players(form.teams[i]),e.s,L("Scorer","Buteur"),L("Choose…","Choisir…"))+
-   pick("a",players(form.teams[i]),e.a,L("Assist","Passe décisive"),L("Unassisted","Sans passe"))+
+   pick("s",includeUnknown(players(form.teams[i])),e.s,L("Scorer","Buteur"),L("Choose…","Choisir…"))+
+   pick("a",includeUnknown(players(form.teams[i])),e.a,L("Assist","Passe décisive"),L("Unassisted","Sans passe"))+
    pick("kind",Object.keys(kinds).map(k=>[k,kind(k)]),e.kind||"",L("Goal type · optional","Type de but · facultatif"),L("Not recorded","Non noté"))+
    '<label><input type="checkbox" '+(e.og?'checked':'')+'> '+L("Own goal by this team","But contre son camp de cette équipe")+'</label><p role="alert"></p><div class="jrow">'+btn("cancel",L("Cancel","Annuler"))+'<button class="jbtn primary">'+L("Save goal","Valider le but")+'</button></div></form>';
   document.body.append(d);const f=d.firstElementChild,field=k=>d.querySelector('[data-jfield="'+k+'"]'),og=f.querySelector('[type=checkbox]');
@@ -236,7 +238,9 @@ const J27=(()=>{
     goal.sec=goal.m===e.m&&e.sec!=null?e.sec:Math.max(0,goal.m-1)*60;
     if(goal.sec>(form.duration??seconds())||form.teams[i].roster.some(p=>[goal.s,goal.a].includes(p.n)&&p.entry!=null&&goal.sec<p.entry&&!((Math.floor(goal.sec/60)===Math.floor(p.entry/60))&&goal.sec%60===0))){d.querySelector("p").textContent=L("Check the match and player entry times.","Vérifie la durée du match et l’heure d’entrée du joueur.");return}
    }
-   const b=clone(form);if(index<0)b.events.push(goal);else b.events[index]=goal;
+   const b=clone(form);
+   if([goal.s,goal.a].includes("N/A")&&!b.teams[i].roster.some(p=>isNA(p.n)))b.teams[i].roster.push({n:"N/A",status:"start",entry:null});
+   if(index<0)b.events.push(goal);else b.events[index]=goal;
    b.teams[i].shots+=normal(b,i)-normal(form,i);
    if(await save(b))d.close();else d.querySelector('[role=alert]').textContent=L("Not saved. Check the latest score and try again.","Non enregistré. Vérifie le dernier score et réessaie.");
   };enhance(d);d.showModal();
@@ -255,7 +259,7 @@ const J27=(()=>{
   const choices=pool().filter(n=>!taken.has(nk(n))&&!bench.includes(n));
   const at=room.live&&!form.ended?seconds():null;
   d.innerHTML='<form><h2>'+esc(tm.label)+'</h2><p>'+L("Add a substitute or a late arrival.","Faire entrer un remplaçant ou un joueur arrivé en retard.")+'</p>'+
-   pick("enter",[...bench.map(n=>[n,n+" · "+L("Bench","Banc")]),...choices,["__new",L("+ New name","+ Nouveau nom")]],"",t("player"),L("Choose…","Choisir…"))+
+   pick("enter",[...(tm.roster.some(p=>isNA(p.n))?[]:[unknown()]),...bench.map(n=>[n,n+" · "+L("Bench","Banc")]),...choices,["__new",L("+ New name","+ Nouveau nom")]],"",t("player"),L("Choose…","Choisir…"))+
    '<div hidden>'+input("newName","text","",L("Name","Nom"),'maxlength="64" placeholder="A. Smith"')+'</div>'+
    input("entryMinute","number",at==null?"":Math.floor(at/60)+1,L("Minute of entry","Minute d’entrée"),'min="1" max="1440"')+
    '<p role="alert"></p><div class="jrow">'+btn("cancel",L("Cancel","Annuler"))+'<button class="jbtn primary">'+L("Add to match","Faire entrer")+'</button></div></form>';
@@ -431,6 +435,6 @@ const J27=(()=>{
   if(game&&S.edit){room=null;practice=false;S.edit=null;send("edit",null,game.id);return}
   draw();poll(box);
  }
- function demo(){if(room&&!practice)return toast(L("Leave the active sheet first.","Quitte d’abord la feuille active."));form=newForm();practice=true;mode="live";room=null;S.edit=null;tab="add";render();window.scrollTo(0,0)}
- return {canEdit,refreshEdits,enhance,access,allowed,roles,mount,demo,isPractice:()=>practice,report,profile,events,promo,columns,metric,value,extra,add,kind,hint,elapsed,exact};
+
+ return {canEdit,refreshEdits,enhance,access,allowed,roles,mount,report,profile,events,promo,columns,metric,value,extra,add,kind,hint,elapsed,exact};
 })();
