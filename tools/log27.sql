@@ -42,14 +42,46 @@ begin
   return coalesce((select jsonb_agg(uid) from jfl_live.loggers),'[]');
  end if;
  if not allowed then raise exception 'Logger required';end if;
+ if op='legacy_update' then
+  select * into strict oldgame from public.games g where g.id=room and g.match_log is null for update;
+  if (payload->'before') is distinct from jsonb_build_object('date',oldgame.date,'type',oldgame.type,'teams',oldgame.teams,'events',oldgame.events,'friendly',oldgame.friendly,'motm',oldgame.motm,'match_notes',oldgame.match_notes) then
+   raise exception 'Match modifié depuis son ouverture. Recharge la page.';
+  end if;
+  b:=payload->'changes';dt:=(b->>'date')::date;mode:=b->>'type';
+  if dt is null or dt not between '2026-01-01' and '2026-12-31' or mode is null or mode not in ('vs','scrimmage')
+    or octet_length(b::text)>100000 or jsonb_typeof(b->'friendly') is distinct from 'boolean'
+    or jsonb_typeof(b->'teams') is distinct from 'array' or jsonb_array_length(b->'teams')<>2
+    or jsonb_typeof(b->'events') is distinct from 'array' or length(b->>'match_notes')>3000 then raise exception 'Feuille invalide';end if;
+  for i in 0..1 loop
+   tm:=b->'teams'->i;
+   if jsonb_typeof(tm->'players') is distinct from 'array' or jsonb_array_length(tm->'players') not between 1 and 100
+   or coalesce(length(tm->>'label'),0) not between 1 and 100 or coalesce(tm->>'color','') !~ '^#[a-fA-F0-9]{6}$'
+   or (tm-array['name','label','color','players'])<>'{}'::jsonb then raise exception 'Équipe invalide';end if;
+   for p in select value from jsonb_array_elements(tm->'players') loop
+    if coalesce(length(trim(p->>'n')),0) not between 1 and 64 or (p-array['n','g','a','c','o'])<>'{}'::jsonb
+     or coalesce(p->>'g','') !~ '^[0-9]{1,3}$' or coalesce(p->>'a','') !~ '^[0-9]{1,3}$'
+     or coalesce(p->>'o','') !~ '^[0-9]{1,3}$' or coalesce(p->>'c','') not in ('0','1') then raise exception 'Statistiques invalides';end if;
+    played:=array_append(played,p->>'n');
+   end loop;
+  end loop;
+  star:=nullif(b->>'motm','');friendly:=(b->>'friendly')::boolean;
+  if friendly then star:=null;elsif star is not null and not(star=any(played)) then raise exception 'Joueur du match invalide';end if;
+  for ev in select value from jsonb_array_elements(b->'events') loop
+   if coalesce(ev->>'t','') not in ('0','1') or coalesce(ev->>'og','') not in ('0','1') or not(coalesce(ev->>'s','')=any(played))
+    or (coalesce(ev->>'a','')<>'' and not(ev->>'a'=any(played))) or (ev-array['s','a','t','m','og'])<>'{}'::jsonb
+    or (ev->>'m')::int not between 0 and 1440 then raise exception 'But invalide';end if;
+  end loop;
+  update public.games set date=dt,type=mode,teams=b->'teams',events=b->'events',friendly=friendly,motm=star,match_notes=b->>'match_notes' where id=room and match_log is null;
+  return jsonb_build_object('game',room);
+ end if;
  if op='editable' then
-  return coalesce((select jsonb_agg(c.game_id) from jfl_live.contributors c where c.uid=u and c.game_id is not null),'[]'::jsonb);
+  return coalesce((select jsonb_agg(g.id) from public.games g where g.match_log is not null),'[]'::jsonb);
  end if;
  if op='list' then
-  return coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'started',x.started,'live',x.live,'labels',jsonb_build_array(x.body#>>'{teams,0,label}',x.body#>>'{teams,1,label}'),'editing',x.original is not null) order by x.started desc) from jfl_live.rooms x where adm or x.original is null or exists(select from jfl_live.contributors c where c.uid=u and c.game_id=x.original)),'[]');
+  return coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'started',x.started,'live',x.live,'labels',jsonb_build_array(x.body#>>'{teams,0,label}',x.body#>>'{teams,1,label}'),'editing',x.original is not null) order by x.started desc) from jfl_live.rooms x),'[]');
  end if;
  if op='edit' then
-  if not adm and not exists(select from jfl_live.contributors c where c.uid=u and c.game_id=room) then raise exception 'Admin only';end if;
+
   select * into strict oldgame from public.games where id=room and match_log is not null for update;
   select * into r from jfl_live.rooms where original=room;
   if not found then
@@ -65,13 +97,20 @@ begin
   if op='read' then select * into r from jfl_live.rooms where id=room;
   else select * into r from jfl_live.rooms where id=room for update;end if;
   if not found then return '{"closed":true}'; end if;
-  if not adm and r.original is not null and not exists(select from jfl_live.contributors c where c.uid=u and c.game_id=r.original) then raise exception 'Admin only';end if;
+
   if op='read' then
    if r.rev=version_no then return jsonb_build_object('unchanged',true,'now',now());end if;
   elsif r.rev is distinct from version_no then return '{"conflict":true}';
   elsif op='discard' then
    if not adm and r.creator<>u then raise exception 'Owner only';end if;
    delete from jfl_live.rooms where id=r.id;return '{"closed":true}';
+  elsif op='reschedule' then
+   dt:=(payload->>'date')::date;
+   if r.live or dt is null or dt<'2026-01-01' then raise exception 'Date invalide';end if;
+   r.started:=(dt+(r.started at time zone 'America/Toronto')::time) at time zone 'America/Toronto';
+   b:=r.body||jsonb_build_object('date',dt,'time',to_char(r.started at time zone 'America/Toronto','HH24:MI'));
+   if b ? 'ended' then b:=b||jsonb_build_object('ended',r.started+make_interval(secs=>(b->>'duration')::int));end if;
+   update jfl_live.rooms set body=b,started=r.started,rev=rev+1,editor=u where id=r.id returning * into r;
   elsif op='save' then
    if jsonb_typeof(payload->'teams') is distinct from 'array' or jsonb_array_length(payload->'teams')<>2 or octet_length(payload::text)>100000 then raise exception 'Invalid teams';end if;
    if r.live then
@@ -129,7 +168,7 @@ begin
       or exists(select from jfl_live.contributors c where c.draft_id=r.id and c.uid=p.id)
      on conflict do nothing;
    else
-    update public.games set teams=teams,type=mode,events=b->'events',match_notes=b->>'notes',motm=star,friendly=friendly,match_log=jsonb_build_object('started',r.started,'body',b)
+    update public.games set date=dt,ts=(extract(epoch from r.started)*1000)::bigint,teams=teams,type=mode,events=b->'events',match_notes=b->>'notes',motm=star,friendly=friendly,match_log=jsonb_build_object('started',r.started,'body',b)
     where games.id=r.original and games.ts=r.base_ts returning games.id into target;
     if target is null then raise exception 'Match changed';end if;
    end if;

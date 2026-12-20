@@ -136,25 +136,12 @@ const J27=(()=>{
  };
  let logger=null,room=null,form=null,legacy=false,practice=false,timer,offset=0,busy=false,mode="live",panel="setup",dialog=null;
  const allowed=()=>isAdmin||!!ME&&ME.id===logger;
- let editable=new Set();
- const canEdit=g=>!!g&&(isAdmin||!!g.match_log&&allowed()&&editable.has(String(g.id)));
- async function refreshEdits(){
-  const uid=ME?.id;
-  if(!uid||isAdmin||logger!==uid)return;
-  try{
-   const ids=await rpc("editable");
-   if(ME?.id!==uid||logger!==uid)return;
-   const changed=ids.length!==editable.size||ids.some(id=>!editable.has(id));
-   editable=new Set(ids);
-   if(changed&&["games","match"].includes(tab))render();
-  }catch{editable.clear();if(["games","match"].includes(tab))render()}
- }
+ const canEdit=g=>!!g&&allowed();
  async function access(){
-  editable.clear();
   const uid=ME?.id;
   logger=null;room=null;form=null;legacy=false;practice=false;clearInterval(timer);
   if(!uid||isAdmin)return;
-  try{if(await rpc("access")&&ME?.id===uid){logger=uid;nav();await refreshEdits()}}catch{toast(L("Could not check Logger access.","Accès Logger à vérifier."))}
+  try{if(await rpc("access")&&ME?.id===uid){logger=uid;nav();if(["games","match"].includes(tab))render()}}catch{toast(L("Could not check Logger access.","Accès Logger à vérifier."))}
  }
  const options=(items,v,empty="")=>(empty?'<option value="">'+empty+'</option>':"")+items.map(item=>{
   const [key,label]=Array.isArray(item)?item:[item,item];return '<option value="'+esc(key)+'" '+(key===v?'selected':'')+'>'+esc(label)+'</option>';
@@ -300,6 +287,7 @@ const J27=(()=>{
   }else{
    html+='<div class="jscore"><strong>'+esc(b.teams[0].label)+'</strong><div><small>'+date(room.started)+' · '+exact(room.started)+'</small><b>'+goals(b,0)+' – '+goals(b,1)+'</b><span id="jclock">'+elapsed(live?seconds():b.duration)+'</span></div><strong>'+esc(b.teams[1].label)+'</strong></div>'+
     '<div class="jrow jtabs">'+[["score",L("Score","Score")],["team",L("Squads","Effectifs")],["player",L("Player stats","Stats joueurs")],["review",L("Finish","Bilan")]].map(([k,x])=>btn("panel:"+k,x,k===panel?"chosen":"")).join("")+'</div>';
+   if(!practice&&!room.live)html+='<div class="jrow"><label>'+L("Match date · Laval","Date du match · Laval")+'<input id="jcorrectdate" type="date" min="2026-01-01" value="'+date(room.started)+'"></label>'+btn("redate",L("Apply date","Appliquer la date"))+'</div>';
    if(room.editing)html+='<p class="jalert">'+L("Editing a published match","Correction d’un match publié")+"</p>";if(!practice)html+='<small id="jrev">'+L("Shared sheet","Feuille partagée")+' · '+esc(room.by||"JFL")+' · v'+room.rev+'</small>';
    if(panel==="score")html+=scoring();
    if(panel==="player")html+=individual();
@@ -320,7 +308,7 @@ const J27=(()=>{
   try{
    const result=await rpc(op,id||room?.id,room?.rev,b);
    if(!box?.isConnected)return false;
-   if(result.closed||result.game){if(result.game&&allowed()&&!isAdmin)editable.add(String(result.game));room=null;form=null;dialog?.close();await loadAll();tab=result.game?"games":"add";rememberView();render();return true}
+   if(result.closed||result.game){room=null;form=null;dialog?.close();await loadAll();tab=result.game?"games":"add";rememberView();render();return true}
    if(result.conflict){
     dialog?.close();const latest=await rpc("read",room.id);
     if(latest.closed){room=null;form=null;render()}else adopt(latest);
@@ -342,6 +330,16 @@ const J27=(()=>{
   const el=e.target.closest("[data-jdo]");if(!el||busy)return;
   const [a,x,y]=el.dataset.jdo.split(":"),i=Number(x),j=Number(y);
   const b=clone(form),tm=b.teams[i];
+  if($("jcorrectdate")&&$("jcorrectdate").value!==date(room.started)&&!["redate","leave","discard"].includes(a)){
+   msg(L("Apply the date first.","Appuie sur Appliquer la date pour conserver le changement."));return;
+  }
+  if(a==="redate"){
+   const day=$("jcorrectdate").value;
+   if(!day||day<"2026-01-01")return msg(L("Invalid date","Date invalide"));
+   if(day===date(room.started))return;
+   if(await send("reschedule",{date:day}))msg(L("Date saved in draft. Publish from Review.","Date enregistrée dans le brouillon. Valide dans Bilan."));
+   return;
+  }
   if(a==="join"){panel="score";return send("read",null,x)}
   if(a==="archive"){legacy=true;form=null;render();return}
   if(a==="live"||a==="manual"){mode=a;draw();return}
@@ -416,7 +414,7 @@ const J27=(()=>{
   }catch{if($("jrev"))$("jrev").textContent=L("Reconnecting…","Reconnexion…")}
  }
  function mount(v,game){
-  if(isAdmin&&(game&&!game.match_log||legacy&&!game)){
+  if((canEdit(game)&&!game.match_log)||(isAdmin&&legacy&&!game)){
    legacy=false;bindGameEditor(v,game,()=>{S.edit=null;tab="games";render()});return;
   }
   if(!form)form=newForm();
@@ -432,5 +430,5 @@ const J27=(()=>{
   draw();poll(box);
  }
  function demo(){if(room&&!practice)return toast(L("Leave the active sheet first.","Quitte d’abord la feuille active."));form=newForm();practice=true;mode="live";room=null;S.edit=null;tab="add";render();window.scrollTo(0,0)}
- return {canEdit,refreshEdits,enhance,access,allowed,roles,mount,demo,isPractice:()=>practice,report,profile,events,promo,columns,metric,value,extra,add,kind,hint,elapsed,exact};
+ return {canEdit,enhance,access,allowed,roles,mount,demo,isPractice:()=>practice,report,profile,events,promo,columns,metric,value,extra,add,kind,hint,elapsed,exact};
 })();
