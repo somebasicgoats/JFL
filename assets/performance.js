@@ -143,18 +143,28 @@ function leaguePortrait(name){
 }
 function boxScore(g,i){
   const team=g.teams[i],against=score(g,1-i);
-  const rows=team.players.map(p=>{
+  const side=g.match_log?.body?.teams?.[i];
+  const lineup=new Map((side?.roster||[]).map(r=>[nk(r.n),r]));
+  const participants=new Map();
+  const rows=team.players.slice();
+  for(const p of rows)if(p.n)participants.set(nk(p.n),p);
+  for(const [key,r] of lineup)if(r.status!=="bench"&&!participants.has(key))rows.push({...r,g:0,a:0,c:0});
+  const lines=rows.map(p=>{
+    const r=p.n&&lineup.get(nk(p.n));
+    const roles=[p.n&&(p.captain||side?.captain===p.n)&&phrase("Captain","Capitaine"),
+      p.n&&(p.keeper||side?.keeper===p.n)&&phrase("Keeper","Gardien"),
+      r?.status==="sub"&&phrase("Came on","Entré en jeu")+(r.entry!=null?" · "+J27.elapsed(r.entry):"")].filter(Boolean);
     const value=lineRating({p,b:against,tm:team});
     const named=p.n&&!isNA(p.n);
-    return `<tr><td><div class="box-name">${named?leaguePortrait(p.n):""}<span>${named?playerLink(p.n):phrase("Unassigned","Non attribué")}
+    return `<tr><td><div class="box-name">${named?leaguePortrait(p.n):""}<span>${named?playerLink(p.n,side?fullName(p.n):p.n):phrase("Unassigned","Non attribué")}
     ${named&&g.motm&&nk(g.motm)===nk(p.n)?ic("star",14):""}${+p.o?" · "+p.o+" "+t("og"):""}
-    <small>${named?posTag(nk(p.n)):""} ${named&&groupFor(nk(p.n))?groupLink(groupFor(nk(p.n))):""}</small></span></div></td>
+    ${roles.length?`<small>${roles.join(" · ")}</small>`:""}<small>${named?posTag(nk(p.n)):""} ${named&&groupFor(nk(p.n))?groupLink(groupFor(nk(p.n))):""}</small></span></div></td>
     <td>${+p.g||0}</td><td>${+p.a||0}</td><td>${+p.c||"–"}</td><td>${scoreTag(value)}</td><td>${p.dribbles??"—"}</td><td>${p.tackles??"—"}</td><td>${p.attempts!=null?p.completed+"/"+p.attempts+(p.attempts?" · "+Math.round(1000*p.completed/p.attempts)/10+"%":""):"—"}</td></tr>`;
   }).join("");
   return `<section class="boxscore"><h3>${crest(team,i)} ${esc(teamLabel(team))}</h3>
     <div class="table-scroll" tabindex="0"><table><thead><tr><th>${t("player")}</th><th title="${t("goals")}">${phrase("G","B")}</th>
     <th title="${t("assists")}">${phrase("A","PD")}</th><th title="${t("cleansheets")}">${t("csa")}</th><th>${phrase("Score","Note")}</th><th>Dribbles</th><th>${phrase("Tackles","Tacles")}</th><th>Passes</th></tr></thead>
-    <tbody>${rows}</tbody></table></div></section>`;
+    <tbody>${lines}</tbody></table></div></section>`;
 }
 function teamsBox(g){return `<div class="team-boxes">${boxScore(g,0)+boxScore(g,1)}</div>${formKey()}`}
 function fixtureScore(g,large=false){
@@ -203,9 +213,14 @@ function gameCard(g){
 function gameSummary(g){
   const a=g.teams[0],b=g.teams[1];
   const stats=[[t("goals"),score(g,0),score(g,1)],[t("assists"),sg(a,"a"),sg(b,"a")],[t("og"),sg(a,"o"),sg(b,"o")]];
+  if(g.match_log){
+    stats.push([phrase("Shots on target","Tirs cadrés"),a.shots,b.shots],[phrase("Saves","Arrêts"),a.saves,b.saves]);
+    const rate=(n,d)=>d&&n!=null?Math.round(1000*n/d)/10+" %":"—";
+    stats.push([phrase("Save rate","% d’arrêts"),rate(a.saves,b.shots),rate(b.saves,a.shots)]);
+  }
   return `<section class="card comparison"><h2>${phrase("Team comparison","Comparaison des équipes")}</h2><div class="comp-clubs">${crest(a,0)}${crest(b,1)}</div>
     ${stats.map(([label,x,y])=>`<div><div class="comp-line"><strong>${x}</strong>${label}<strong>${y}</strong></div>
-    <div class="split-bar"><i style="width:${100*x/(x+y||1)}%"></i><i style="width:${100*y/(x+y||1)}%"></i></div></div>`).join("")}</section>`;
+    ${typeof x==="number"&&typeof y==="number"?`<div class="split-bar"><i style="width:${100*x/(x+y||1)}%"></i><i style="width:${100*y/(x+y||1)}%"></i></div>`:""}</div>`).join("")}</section>`;
 }
 function reportPage(g){
   const index=S.games.indexOf(g);
@@ -214,9 +229,9 @@ function reportPage(g){
   return `<div class="report-nav"><button data-go="games">${ic("chevl")} ${t("games")}</button>
   <div>${neighbor(1,phrase("‹ Previous","‹ Précédent"))}${neighbor(-1,phrase("Next ›","Suivant ›"))}</div></div>
   <article class="report"${matchBannerColors(g)}><header class="match-hero">
-    <div class="report-meta">${competitionLink(g.type,matchTypeLabel(g))}<time>${fd(g.date)}</time></div>
+    <div class="report-meta">${competitionLink(g.type,matchTypeLabel(g))}<time>${fd(g.date)}${g.match_log?` · ${J27.exact(g.match_log.started)} · ${phrase("Duration","Durée")} ${J27.elapsed(g.match_log.body.duration)}`:""}</time></div>
     ${fixtureScore(g,true)}<div class="report-tools">${shareControl(g)}${J27.canEdit(g)?`<button id="report-edit" class="btn">${ic("edit")} ${t("editg")}</button>`:""}</div></header>
-    ${J27.report(g)}<div class="report-grid"><section class="card events"><h2>${t("vtl")}</h2>${tlHTML(g)}</section>
+    <div class="report-grid"><section class="card events"><h2>${t("vtl")}</h2>${tlHTML(g)}</section>
     <div>${star}${gameSummary(g)}${g.match_notes?`<section class="card"><h2>${phrase("Match notes","Notes du match")}</h2><p class="plain-text">${esc(g.match_notes)}</p></section>`:""}</div></div>
     <section class="card"><h2>${phrase("Player performances","Performances individuelles")}</h2>${teamsBox(g)}</section>${chatPanel(g)}</article>`;
 }
