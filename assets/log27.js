@@ -196,11 +196,12 @@ const J27=(()=>{
  const msg=x=>{if($("jnotice"))$("jnotice").textContent=x;else toast(x)};
  const newForm=()=>({type:"scrimmage",friendly:false,notes:"",date:date(Date.now()),time:"12:00",motm:"",teams:TYPES.scrimmage.teams.map((n,i)=>({label:tn(n),color:defaultColor(n,i),captain:"",keeper:"",shots:0,roster:[]})),events:[]});
  const untracked=(b,i)=>b.type==="vs"&&i===1&&b.teams[i].roster.length===1&&isNA(b.teams[i].roster[0].n)&&!b.teams[i].captain&&!b.teams[i].keeper;
+ const archivedSide=(b,tm)=>room?.editing&&b.type==="vs"&&tm.captain===""&&!!tm.keeper;
  function check(b){
   for(const tm of b.teams){
    if(tm.label.trim()&&untracked(b,b.teams.indexOf(tm)))continue;
    const ns=players(tm);
-   if(!tm.label.trim()||!ns.includes(tm.captain)||!ns.includes(tm.keeper)||!tm.roster.some(p=>p.status==="start"))return L("Each team needs a name, captain, goalkeeper and starters.","Choisis un nom, un capitaine, un gardien et des titulaires par équipe.");
+   if(!tm.label.trim()||(!archivedSide(b,tm)&&!ns.includes(tm.captain))||!ns.includes(tm.keeper)||!tm.roster.some(p=>p.status==="start"))return L("Each team needs a name, captain, goalkeeper and starters.","Choisis un nom, un capitaine, un gardien et des titulaires par équipe.");
   }
   if(b.motm&&!b.teams.flatMap(players).includes(b.motm))return L("Change the player of the match first.","Change d’abord le joueur du match.");
   for(const e of b.events){const a=players(b.teams[e.t]);if(!a.includes(e.s)||e.a&&!a.includes(e.a))return L("Correct the goal log first.","Corrige les buts de ce joueur avant de le retirer.")}
@@ -224,7 +225,7 @@ const J27=(()=>{
   if(untracked(form,i))return '<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3><p>'+L("N/A · Opposing squad not recorded. Goals count for the team.","N/A · Effectif adverse non renseigné. Les buts comptent pour l’équipe.")+'</p>'+(room?"":btn("identify",L("Enter players","Saisir les joueurs")))+'</section>';
   return '<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><div class="jrow">'+input("label:"+i,"text",tm.label,L("Team","Équipe")+' '+(i?"B":"A"),'maxlength="48"')+input("color:"+i,"color",tm.color,L("Colour","Couleur"))+'</div>'+
   (form.type==="vs"&&i===1&&!tm.roster.length?btn("anonymous",L("Use N/A","Utiliser N/A"),"full"):"")+
-  pick("captain:"+i,choices,tm.captain,L("Captain","Capitaine"),L("Select captain","Choisir le capitaine"))+
+  (archivedSide(form,tm)?"":pick("captain:"+i,choices,tm.captain,L("Captain","Capitaine"),L("Select captain","Choisir le capitaine")))+
   pick("keeper:"+i,choices,tm.keeper,L("Goalkeeper","Gardien"),L("Select keeper","Choisir le gardien"))+
   '<div class="jline"><strong>'+L("Squad","Effectif")+' · '+tm.roster.length+'</strong><span>'+players(tm).length+' '+L("played","en jeu")+'</span></div>'+
   tm.roster.map((p,j)=>'<div class="jline jroster">'+portrait(p.n)+'<span>'+esc(p.n)+(p.status==="sub"&&p.entry!=null?' · '+elapsed(p.entry):'')+(p.n===tm.captain?' · C':'')+(p.n===tm.keeper?' · '+L("GK","G"):'')+'</span><select aria-label="'+esc(p.n)+'" data-jfield="status:'+i+':'+j+'">'+options(Object.entries(statuses).filter(([k])=>!isNA(p.n)||k!=="bench").map(([k,v])=>[k,L(...v)]),p.status)+'</select>'+btn("drop:"+i+":"+j,"×")+'</div>').join("")+
