@@ -4,7 +4,7 @@ function awardPerformance(game,name){
   for(const [i,tm] of game.teams.entries()){
     const p=tm.players.find(row=>row.n&&nk(row.n)===nk(name));
     if(!p)continue;
-    const b=score(game,1-i),rating=lineRating({p,b,tm});
+    const b=score(game,1-i),rating=lineRating({p,b,tm,g:game});
     const stats=[(+p.g||0)+phrase(" G"," B"),(+p.a||0)+phrase(" A"," PD")];
     if(+p.c)stats.push(t("csa"));
     else if(keeperLine(p)&&tm.players.filter(keeperLine).length===1)stats.push(b+phrase(" GA"," BC"));
@@ -34,11 +34,6 @@ function updateAwardMatches(form,eligible){
   summary.textContent="";
   picker.onchange=()=>{summary.textContent=picker.selectedOptions[0]?.dataset.stats||""};
 }
-function performanceScore(goals,assists,keeper,clean,against){
-  if(keeper && !clean && !Number.isFinite(against))return null;
-  const points=keeper?(clean||against===0?9.5:9-0.9*against):6+1.4*(+goals||0)+(+assists||0);
-  return Math.round(Math.min(10,Math.max(1,points))*10)/10;
-}
 function formSample(values){
   const rated=values.filter(v=>Number.isFinite(v.value)).slice(0,5);
   return {rated,mean:rated.length?Math.round(rated.reduce((sum,r)=>sum+r.value,0)*10/rated.length)/10:null};
@@ -47,10 +42,48 @@ function keeperLine(p){
   if(typeof p.keeper==="boolean")return p.keeper;
   return (+p.c>0||primaryOf(nk(p.n))==="GK");
 }
-function lineRating({p,b,tm}){
+function ratingParts({p,b,tm,g}){
   if(!p.n||isNA(p.n))return null;
-  const shared=tm.players.filter(keeperLine).length>1;
-  return performanceScore(p.g,p.a,keeperLine(p),+p.c>0,shared?null:b);
+  const keeper=keeperLine(p),i=g?.teams.indexOf(tm)??-1;
+  const shots=i>=0?g.teams[1-i].shots:null;
+  const recorded=i>=0?g.match_log?.body?.teams?.[i]?.roster?.find(x=>x.n===p.n)?.position:null;
+  const defensive=!keeper&&J27.defensive(recorded??primaryOf(nk(p.n)));
+  const parts=[],add=(key,n)=>{if(Number.isFinite(n)&&n!==0)parts.push([key,n])};
+  const cap=(n,min,max)=>Math.max(min,Math.min(max,n));
+  add(phrase("Base","Base"),6);
+  add(t("goals"),1.2*(+p.g||0));
+  add(t("assists"),0.85*(+p.a||0));
+  add(t("og"),-0.8*(+p.o||0));
+  if(keeper){
+    const shared=tm.players.filter(keeperLine).length>1;
+    if(shared&&!+p.c)return null;
+    if(+p.c||b===0)add(phrase("Clean sheet","Blanchissage"),0.9);
+    else add(phrase("Goals conceded","Buts encaissés"),-Math.min(2.4,0.4*b));
+    if(!shared&&shots>0&&Number.isFinite(tm.saves)){
+      add(phrase("Saves","Arrêts"),Math.min(1.6,0.2*tm.saves));
+      add(phrase("Save rate","Taux d’arrêts"),(tm.saves/shots-0.6)*1.8*Math.min(shots/4,1));
+    }
+  }else{
+    if(defensive){
+      add(phrase("Goals conceded","Buts encaissés"),b===0?0.6:-Math.min(1,0.2*b));
+      if(p.tackles==null&&Number.isFinite(shots))add(phrase("Shots faced","Tirs cadrés contre"),cap((5-shots)*0.22,-1,1.1));
+    }
+    if(p.tackles!=null)add(phrase("Tackles","Tacles"),Math.min(1.5,p.tackles*(defensive?0.32:0.18)));
+    if(p.dribbles!=null)add(phrase("Dribbles","Dribbles"),Math.min(1,p.dribbles*0.16));
+  }
+  if(p.attempts>0&&p.completed!=null)add(phrase("Passing","Précision des passes"),cap((p.completed/p.attempts-0.7)*2.5,-0.75,0.75)*Math.min(1,p.attempts/10));
+  if(g?.match_log&&i>=0){
+    const diff=score(g,i)-b;
+    add(phrase("Result","Résultat"),Math.sign(diff)*(p.captain?0.35:0.2));
+  }
+  if(g?.motm&&nk(g.motm)===nk(p.n))add(t("motm"),0.5);
+  return {parts,value:Math.round(10*cap(parts.reduce((s,x)=>s+x[1],0),1,10))/10};
+}
+function lineRating(row){return ratingParts(row)?.value??null}
+function ratingDetail(row){
+  const r=ratingParts(row);
+  if(!r)return scoreTag(null);
+  return '<details class="score-details"><summary>'+scoreTag(r.value)+'</summary>'+r.parts.map(([label,x])=>'<div>'+esc(label)+' <b>'+(x>0?"+":"")+Number(x.toFixed(2))+'</b></div>').join("")+'</details>';
 }
 function playerForm(name,filterGame=g=>!g.friendly){
   return formSample(loggedPlayer(name).filter(r=>filterGame(r.g)).map(r=>({...r,value:lineRating(r)})));
@@ -68,10 +101,10 @@ function scoreTag(value,count){
 }
 function formKey(simulation=false){
   if(simulation)return `<details class="form-key"><summary>${phrase("How match ratings work","Calcul de la note du match")}</summary><p>${phrase("Ratings start at 6. Goals, assists, pass accuracy, shot efficiency and cards count. Defenders and keepers are judged on goals conceded while playing, clean sheets after 60 minutes and keeper saves. Form averages up to five recent league appearances. Friendlies are rated separately.","La note part de 6. Elle tient compte des buts, des passes décisives, de la précision des passes, des tirs et des cartons. Pour la défense et les gardiens, on compte les buts encaissés sur le terrain, les blanchissages après 60 minutes et les arrêts du gardien. La forme est la moyenne des cinq dernières apparitions en ligue. Les amicaux sont notés séparément.")}</p></details>`;
-  const rules=phrase("Outfield players start at 6, with 1.4 per goal and 1 per assist. Keepers get 9.5 for a clean sheet, otherwise 9 minus 0.9 per goal conceded. Scores range from 1 to 10.",
-    "Joueurs de champ : 6 points de base, 1,4 par but et 1 par passe. Gardiens : 9,5 pour un blanchissage, sinon 9 moins 0,9 par but encaissé. Notes de 1 à 10.");
-  const context=phrase("Only named entries in match reports count. A recorded clean sheet or primary GK position identifies a keeper. Goals against use the opposing score. Shared keeper duties without an individual clean sheet are left unrated. Missing games may skew the average.",
-    "Seules les fiches nominatives comptent. Un blanchissage inscrit ou le poste principal G indique un gardien. Le score adverse sert à estimer les buts encaissés. Si plusieurs gardiens sont inscrits, seuls les blanchissages individuels sont notés. Les fiches manquantes peuvent influencer la moyenne.");
+  const rules=phrase("Start at 6/10. Goals +1.2, assists +0.85, own goals −0.8, player of the match +0.5. Passing, dribbles, tackles and results also count when recorded. Tap a match rating to see the breakdown.",
+    "Base de 6/10. But +1,2, passe décisive +0,85, CSC −0,8, joueur du match +0,5. Les passes réussies, dribbles, tacles et résultats comptent aussi quand ils sont notés. Touche une note sur la feuille pour voir le détail.");
+  const context=phrase("Defenders and CDMs use goals conceded and tackles. If tackles are blank, fewer shots on target faced help instead. Keepers earn points for saves, save rate and clean sheets. Missing positions use the current primary role. Ratings are capped at 1–10.",
+    "Défenseurs et CDM sont évalués sur les buts encaissés et les tacles. Si les tacles sont vides, moins de tirs cadrés contre améliore la note. Les gardiens gagnent des points pour les arrêts, le taux d’arrêts et les blanchissages. Sans poste enregistré, la note utilise le poste principal actuel. Notes limitées de 1 à 10.");
   return `<details class="form-key"><summary>${phrase("How form is scored","Calcul de la forme")}</summary><p>${phrase("Form averages up to five recent rated entries in the selection.","La forme est la moyenne des cinq dernières notes disponibles de la sélection.")} ${rules} ${context}</p></details>`;
 }
 function formPanel(name){
@@ -154,12 +187,12 @@ function boxScore(g,i){
     const roles=[p.n&&(p.captain||side?.captain===p.n)&&phrase("Captain","Capitaine"),
       p.n&&(p.keeper||side?.keeper===p.n)&&phrase("Keeper","Gardien"),
       r?.status==="sub"&&phrase("Came on","Entré en jeu")+(r.entry!=null?" · "+J27.elapsed(r.entry):"")].filter(Boolean);
-    const value=lineRating({p,b:against,tm:team});
+    const rating=ratingDetail({p,b:against,tm:team,g});
     const named=p.n&&!isNA(p.n);
     return `<tr><td><div class="box-name">${named?leaguePortrait(p.n):""}<span>${named?playerLink(p.n,side?fullName(p.n):p.n):phrase("Unassigned","Non attribué")}
     ${named&&g.motm&&nk(g.motm)===nk(p.n)?ic("star",14):""}${+p.o?" · "+p.o+" "+t("og"):""}
-    ${roles.length?`<small>${roles.join(" · ")}</small>`:""}<small>${named?posTag(nk(p.n)):""} ${named&&groupFor(nk(p.n))?groupLink(groupFor(nk(p.n))):""}</small></span></div></td>
-    <td>${+p.g||0}</td><td>${+p.a||0}</td><td>${+p.c||"–"}</td><td>${scoreTag(value)}</td><td>${p.dribbles??"—"}</td><td>${p.tackles??"—"}</td><td>${p.attempts!=null?p.completed+"/"+p.attempts+(p.attempts?" · "+Math.round(1000*p.completed/p.attempts)/10+"%":""):"—"}</td></tr>`;
+    ${roles.length?`<small>${roles.join(" · ")}</small>`:""}<small>${named?(side?esc(J27.role(g,i,p)||"—"):posTag(nk(p.n))):""} ${named&&groupFor(nk(p.n))?groupLink(groupFor(nk(p.n))):""}</small></span></div></td>
+    <td>${+p.g||0}</td><td>${+p.a||0}</td><td>${+p.c||"–"}</td><td>${rating}</td><td>${p.dribbles??"—"}</td><td>${p.tackles??"—"}</td><td>${p.attempts!=null?p.completed+"/"+p.attempts+(p.attempts?" · "+Math.round(1000*p.completed/p.attempts)/10+"%":""):"—"}</td></tr>`;
   }).join("");
   return `<section class="boxscore"><h3>${crest(team,i)} ${esc(teamLabel(team))}</h3>
     <div class="table-scroll" tabindex="0"><table><thead><tr><th>${t("player")}</th><th title="${t("goals")}">${phrase("G","B")}</th>

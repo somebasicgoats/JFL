@@ -68,9 +68,35 @@ const J27=(()=>{
  const kind=k=>kinds[k]?L(...kinds[k]):"—";
  const pct=(n,d)=>d?Math.round(1000*n/d)/10:null;
  const labels={played:["GP","MJ"],winRate:["Win %","Victoires %"],starts:["Starts","Titularisations"],subs:["Sub apps","Entrées"],caps:["Captain","Capitaine"],capWins:["Captain wins","Victoires cap."],gk:["GK games","MJ gardien"],faced:["On target faced","Tirs cadrés reçus"],saved:["Saves","Arrêts"],saveRate:["Save %","Arrêts %"],dribbles:["Dribbles won","Dribbles réussis"],tackles:["Tackles won","Tacles réussis"],attempts:["Attempted","Passes tentées"],completed:["Completed","Passes réussies"],accuracy:["Pass %","Passes %"],...kinds};
+ function role(g,i,p){
+  if(p.keeper)return "GK";
+  const row=g?.match_log?.body?.teams?.[i]?.roster?.find(x=>x.n===p.n);
+  return row?.position??"";
+ }
+ const defensive=position=>["RB","CB","LB","CDM"].includes(position);
+ function defaultRole(n){
+  const pos=primaryOf(nk(n));
+  return pos!=="GK"&&Object.hasOwn(POS,pos)?pos:"";
+ }
+ function snapshotPositions(b){
+  for(const tm of b.teams)for(const p of tm.roster){
+   if(isNA(p.n))continue;
+   if(p.n===tm.keeper)p.position="GK";
+   else if(p.position==null||p.position==="GK")p.position=defaultRole(p.n);
+  }
+ }
+ function defenseRows(data){
+  const totals=new Map();
+  for(const e of data){
+   if(e.keeper||e.friendly||!defensive(e.position)||!Number.isFinite(e.shotsAgainst)||e.shotsAgainst<0||isNA(e.n))continue;
+   const k=nk(e.n),r=totals.get(k)||{n:e.n,games:0,shots:0};
+   r.games++;r.shots+=e.shotsAgainst;totals.set(k,r);
+  }
+  return [...totals.values()].filter(r=>r.games>=4).map(r=>({...r,x:r.shots/r.games})).sort((a,b)=>a.x-b.x||a.n.localeCompare(b.n));
+ }
  function extra(g,i,p){
   if(!g.match_log)return {};
-  return {tracked:true,details:p,cleanTeam:score(g,1-i)===0,starter:p.starter,cap:p.captain,keeper:p.keeper,stops:p.keeper?g.teams[i].saves:0,faced:p.keeper?g.teams[1-i].shots:0,kinds:(g.events||[]).filter(e=>!e.og&&e.s===p.n).map(e=>e.kind)};
+  return {tracked:true,position:role(g,i,p),shotsAgainst:g.teams[1-i].shots,details:p,cleanTeam:score(g,1-i)===0,starter:p.starter,cap:p.captain,keeper:p.keeper,stops:p.keeper?g.teams[i].saves:0,faced:p.keeper?g.teams[1-i].shots:0,kinds:(g.events||[]).filter(e=>!e.og&&e.s===p.n).map(e=>e.kind)};
  }
  function add(r,e){
   if(!e.tracked)return;
@@ -110,7 +136,7 @@ const J27=(()=>{
  ["01-11","01-22","a","January creators","Les passeurs de janvier","Assists","Passes décisives"],
  ["02-08","02-12","saved","Save week","La semaine des arrêts","Saves","Arrêts"],
  ["03-08","03-26","g","March goal race","La course aux buts de mars","Goals","Buts"],
- ["04-12","04-23","def","Defensive wall","Mur défensif","Games without conceding as an outfield player","Matchs sans but encaissé comme joueur de champ"],
+ ["04-12","04-23","def","Defensive wall","Mur défensif","Fewest shots on target faced per game · 4+ games at LB, CB, RB or CDM","Moins de tirs cadrés contre par match · 4 matchs minimum en défense (LB, CB, RB) ou CDM"],
  ["05-10","05-14","capWins","Captain’s week","La semaine des capitaines","Wins as captain","Victoires comme capitaine"],
  ["06-01","06-11","ga","Final sprint","Sprint final","Goals + assists","Buts + passes décisives"]];
  function challengeIndex(){const i=challenges.findIndex(c=>"2027-"+c[1]>=today);return i<0?5:i}
@@ -123,9 +149,10 @@ const J27=(()=>{
   const entries=apps().filter(e=>e.tracked);
   return '<section class="j27"><h1>'+L("2027 challenges","Défis 2027")+'</h1><p class="hint">'+L("Competitive matches only. Ties share a rank. Dates are local to Laval.","Matchs compétitifs seulement. Les ex æquo partagent le même rang. Dates de Laval.")+'</p><div class="jsides">'+challenges.map(c=>{
    const data=entries.filter(e=>e.d>="2027-"+c[0]&&e.d<="2027-"+c[1]);
-   const rows=agg(data,false).map(r=>({n:r.n,x:c[2]==="def"?data.filter(e=>nk(e.n)===nk(r.n)&&!e.keeper&&e.cleanTeam).length:r[c[2]]})).filter(r=>r.x>0).sort((a,b)=>b.x-a.x||a.n.localeCompare(b.n));
+   const defense=c[2]==="def";
+   const rows=defense?defenseRows(data):agg(data,false).map(r=>({n:r.n,x:r[c[2]]})).filter(r=>r.x>0).sort((a,b)=>b.x-a.x||a.n.localeCompare(b.n));
    let rank=0;
-   return '<section class="card"><small>'+dates(c)+' · '+(today<"2027-"+c[0]?L("Upcoming","À venir"):today>"2027-"+c[1]?L("Final","Terminé"):L("Live","En cours"))+'</small><h2>'+L(c[3],c[4])+'</h2><p>'+L(c[5],c[6])+'</p>'+(rows.map((r,i)=>{if(!i||r.x!==rows[i-1].x)rank=i+1;return '<div class="jline"><b>'+rank+'</b>'+playerLink(r.n)+'<strong>'+r.x+'</strong></div>'}).join("")||'<p class="hint">'+L("No results yet","Aucun résultat pour le moment")+'</p>')+'</section>'
+   return '<section class="card"><small>'+dates(c)+' · '+(today<"2027-"+c[0]?L("Upcoming","À venir"):today>"2027-"+c[1]?L("Final","Terminé"):L("Live","En cours"))+'</small><h2>'+L(c[3],c[4])+'</h2><p>'+L(c[5],c[6])+'</p>'+(rows.map((r,i)=>{if(!i||r.x!==rows[i-1].x)rank=i+1;return '<div class="jline"><b>'+rank+'</b>'+playerLink(r.n)+'<strong>'+(defense?r.x.toLocaleString(L("en-CA","fr-CA"),{minimumFractionDigits:2,maximumFractionDigits:2})+'<small>'+r.shots+' / '+r.games+' '+L("games","matchs")+'</small>':r.x)+'</strong></div>'}).join("")||'<p class="hint">'+L("No results yet","Aucun résultat pour le moment")+'</p>')+'</section>'
   }).join("")+'</div></section>';
  }
  const statuses={start:["Starter","Titulaire"],sub:["Came on","Entré en jeu"],bench:["Unused","Sur le banc"]};
@@ -254,7 +281,7 @@ const J27=(()=>{
  const exact=x=>new Date(x).toLocaleTimeString("en-GB",{timeZone:"America/Toronto",hour12:false});
  const optional={dribbles:["Successful dribbles","Dribbles réussis"],tackles:["Successful tackles","Tacles réussis"],attempts:["Pass attempts","Passes tentées"],completed:["Completed passes","Passes réussies"]};
  function individual(){
-  return '<p class="hint">'+L("Optional. Leave unknown stats blank. Zero means a stat was tracked.","Facultatif. Laisse les données inconnues vides. Zéro signifie que la statistique a été suivie.")+'</p><div class="jsides">'+form.teams.map((tm,i)=>'<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3>'+tm.roster.map((p,j)=>p.status==='bench'||untracked(form,i)?'':'<div class="jline">'+portrait(p.n)+'<span>'+esc(fullName(p.n))+'<small>'+L("Dribbles / Tackles / Passes","Dribbles / Tacles / Passes")+'</small><b>'+(p.dribbles??"—")+' / '+(p.tackles??"—")+' / '+(p.attempts?pct(p.completed,p.attempts)+"%":"—")+'</b></span>'+btn("player:"+i+":"+j,L("Enter","Saisir"))+'</div>').join("")+'</section>').join("")+'</div>';
+  return '<p class="hint">'+L("Check each position. Leave untracked stats blank. Zero means a stat was tracked.","Vérifie le poste de chacun pour ce match. Laisse les statistiques inconnues vides. Zéro signifie que la statistique a été suivie.")+'</p><div class="jsides">'+form.teams.map((tm,i)=>'<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3>'+tm.roster.map((p,j)=>p.status==='bench'||untracked(form,i)?'':'<div class="jline">'+portrait(p.n)+'<span>'+esc(fullName(p.n))+' · '+esc(p.n===tm.keeper?"GK":(p.position??defaultRole(p.n))||"—")+'<small>'+L("Dribbles / Tackles / Passes","Dribbles / Tacles / Passes")+'</small><b>'+(p.dribbles??"—")+' / '+(p.tackles??"—")+' / '+(p.attempts?pct(p.completed,p.attempts)+"%":"—")+'</b></span>'+btn("player:"+i+":"+j,L("Enter","Saisir"))+'</div>').join("")+'</section>').join("")+'</div>';
  }
  function arrival(i){
   const tm=form.teams[i],d=document.createElement("dialog");dialog=d;d.className="j27 jdialog";
@@ -286,7 +313,9 @@ const J27=(()=>{
  function statDialog(i,j){
   const d=document.createElement("dialog");dialog=d;d.className="j27 jdialog";
   const p=form.teams[i].roster[j];
-  d.innerHTML='<form><h2>'+esc(p.n)+'</h2>'+Object.keys(optional).map(k=>'<div class="jrow">'+btn("less:"+k,"−")+input(k,"number",p[k]??"",L(...optional[k]),'min="0" max="9999" inputmode="numeric" placeholder="—"')+btn("more:"+k,"+")+'</div>').join("")+'<p role="status"></p><div class="jrow">'+btn("cancel",L("Cancel","Annuler"))+'<button class="jbtn primary">'+L("Save stats","Enregistrer les stats")+'</button></div></form>';
+  const outfield=p.n!==form.teams[i].keeper&&!isNA(p.n);
+  const position=outfield?pick("position",Object.keys(POS).filter(k=>k!=="GK").map(k=>[k,k+(defensive(k)?L(" · Defence"," · Défense"):"")]),p.position??defaultRole(p.n),L("Position this match","Poste pour ce match"),L("Not recorded","Non noté")):"";
+  d.innerHTML='<form><h2>'+esc(p.n)+'</h2>'+position+Object.keys(optional).map(k=>'<div class="jrow">'+btn("less:"+k,"−")+input(k,"number",p[k]??"",L(...optional[k]),'min="0" max="9999" inputmode="numeric" placeholder="—"')+btn("more:"+k,"+")+'</div>').join("")+'<p role="status"></p><div class="jrow">'+btn("cancel",L("Cancel","Annuler"))+'<button class="jbtn primary">'+L("Save stats","Enregistrer les stats")+'</button></div></form>';
   document.body.append(d);const f=d.firstElementChild,get=k=>f.querySelector('[data-jfield="'+k+'"]');
   function preview(){
    const a=get("attempts").value,c=get("completed").value,bad=(a==="")!==(c==="")||+c>+a;
@@ -295,7 +324,7 @@ const J27=(()=>{
   }
   f.oninput=preview;f.onclick=e=>{const act=e.target.closest("[data-jdo]")?.dataset.jdo;if(!act)return;if(act==="cancel")return d.close();const [op,k]=act.split(":"),el=get(k);el.value=Math.max(0,Number(el.value)+(op==="less"?-1:1));preview()};
   d.onclose=()=>{dialog=null;d.remove()};
-  f.onsubmit=async e=>{e.preventDefault();if(busy)return;const b=clone(form),row=b.teams[i].roster[j];for(const k in optional){const x=get(k).value;if(x==="")delete row[k];else row[k]=+x}if(await save(b))d.close();else if(d.open)f.querySelector("p").textContent=L("Save failed. Retry.","Échec. Réessaie.")};preview();d.showModal();
+  f.onsubmit=async e=>{e.preventDefault();if(busy)return;const b=clone(form),row=b.teams[i].roster[j];if(outfield)row.position=get("position").value;for(const k in optional){const x=get(k).value;if(x==="")delete row[k];else row[k]=+x}if(await save(b))d.close();else if(d.open)f.querySelector("p").textContent=L("Save failed. Retry.","Échec. Réessaie.")};preview();d.showModal();
  }
  function draw(){
   const box=$("desk27");if(!box)return;
@@ -307,7 +336,7 @@ const J27=(()=>{
    (mode==="manual"?'<div class="jrow jdates">'+input("date","date",b.date,L("Date","Date"),'min="2026-01-01"')+input("time","time",b.time,L("Kickoff","Début"))+input("minutes","number",b.duration?b.duration/60:"",L("Duration (min)","Durée (min)"),'min="1" max="300"')+'</div>':'<p class="hint">'+L("Kickoff saves the date and time in Laval. Other loggers can then join the sheet.","Le coup d’envoi enregistre la date et l’heure de Laval. Les autres loggers pourront alors rejoindre la feuille.")+'</p>')+'</section>';
   }else{
    html+='<div class="jscore"><strong>'+esc(b.teams[0].label)+'</strong><div><small>'+date(room.started)+' · '+exact(room.started)+'</small><b>'+goals(b,0)+' – '+goals(b,1)+'</b><span id="jclock">'+elapsed(live?seconds():b.duration)+'</span></div><strong>'+esc(b.teams[1].label)+'</strong></div>'+
-    '<div class="jrow jtabs">'+[["score",L("Score","Score")],["team",L("Squads","Effectifs")],["player",L("Player stats","Stats joueurs")],["review",L("Finish","Bilan")]].map(([k,x])=>btn("panel:"+k,x,k===panel?"chosen":"")).join("")+'</div>';
+    '<div class="jrow jtabs">'+[["score",L("Score","Score")],["team",L("Squads","Effectifs")],["player",L("Positions & stats","Postes et stats")],["review",L("Finish","Bilan")]].map(([k,x])=>btn("panel:"+k,x,k===panel?"chosen":"")).join("")+'</div>';
    if(room.editing)html+='<p class="jalert">'+L("Editing a published match","Correction d’un match publié")+"</p>";if(!practice)html+='<small id="jrev">'+L("Shared sheet","Feuille partagée")+' · '+esc(room.by||"JFL")+' · v'+room.rev+'</small>';
    if(panel==="score")html+=scoring();
    if(panel==="player")html+=individual();
@@ -344,7 +373,7 @@ const J27=(()=>{
   if(busy)return false;
   if(room){const problem=check(b);if(problem){draw();msg(problem);return false}}
   if(!room||practice){form=b;if(room)room.body=b;draw();msg("");return true}
-  return send("save",b);
+  snapshotPositions(b);return send("save",b);
  }
  async function action(e){
   const el=e.target.closest("[data-jdo]");if(!el||busy)return;
@@ -361,6 +390,7 @@ const J27=(()=>{
   if(a==="live"||a==="manual"){mode=a;draw();return}
   if(a==="panel"){panel=x;draw();$("desk27").scrollIntoView({block:"start"});return}
   if(a==="begin"){
+   snapshotPositions(b);
    const error=check(b);if(error)return msg(error);
    if(mode==="manual"){
     if(!b.date||b.date<"2026-01-01")return msg(L("Choose a date from January 1, 2026 onward.","Choisis une date à partir du 1er janvier 2026."));
@@ -450,5 +480,5 @@ const J27=(()=>{
   draw();poll(box);
  }
 
- return {canEdit,refreshEdits,enhance,access,allowed,roles,mount,report,profile,events,promo,columns,metric,value,extra,add,kind,hint,elapsed,exact};
+ return {role,defensive,canEdit,refreshEdits,enhance,access,allowed,roles,mount,report,profile,events,promo,columns,metric,value,extra,add,kind,hint,elapsed,exact};
 })();
