@@ -8,7 +8,7 @@ const J27=(()=>{
   return '<span class="jpface" aria-hidden="true">'+esc((initials[0][0]+(initials.length>1?initials.at(-1)[0]:"")).toUpperCase())+logo(config("photo:"+nk(n)),"jpphoto")+'</span>';
  }
  function enhance(root){
-  for(const s of root.querySelectorAll('select[data-jfield^="captain:"],select[data-jfield^="keeper:"],select[data-jfield^="add:"],select[data-jfield="s"],select[data-jfield="a"],select[data-jfield="enter"],select.pnsel,#evs select.es,#evs select.ea')){
+  for(const s of root.querySelectorAll('select[data-jfield^="captain:"],select[data-jfield^="keeper:"],select[data-jfield^="add:"],select[data-jfield="s"],select[data-jfield="a"],select[data-jfield="enter"],#rename-form select[name="account"],select.pnsel,#evs select.es,#evs select.ea')){
    const label=s.closest("label")?.firstChild.textContent.trim()||s.options[0]?.text||t("player");
    const caption=o=>o.text.trim()||label;
    function item(o){
