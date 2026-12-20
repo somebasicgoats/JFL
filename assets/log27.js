@@ -1,6 +1,66 @@
 // Match data is counted only where a full roster was logged.
 const J27=(()=>{
  const L=(en,fr)=>phrase(en,fr);
+ let chooser=null;
+ const fold=x=>String(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[.'’\s-]+/g," ").trim();
+ function portrait(n){
+  const initials=fullName(n).trim().split(/\s+/);
+  return '<span class="jpface" aria-hidden="true">'+esc((initials[0][0]+(initials.length>1?initials.at(-1)[0]:"")).toUpperCase())+logo(config("photo:"+nk(n)),"jpphoto")+'</span>';
+ }
+ function enhance(root){
+  for(const s of root.querySelectorAll('select[data-jfield^="captain:"],select[data-jfield^="keeper:"],select[data-jfield^="add:"],select[data-jfield="s"],select[data-jfield="a"],select[data-jfield="enter"],select.pnsel,#evs select.es,#evs select.ea')){
+   const label=s.closest("label")?.firstChild.textContent.trim()||s.options[0]?.text||t("player");
+   const caption=o=>o.text.trim()||label;
+   function item(o){
+    if(!o.value||o.value==="__new")return '<span>'+esc(caption(o))+'</span>';
+    const n=o.value,full=fullName(n);
+    return portrait(n)+'<span>'+esc(full)+(caption(o)!==full?'<small>'+esc(caption(o))+'</small>':'')+'</span>';
+   }
+   if(s._jp){s._jp();continue}
+   const b=document.createElement("button");
+   b.type="button";b.className="jpopen";b.setAttribute("aria-haspopup","dialog");
+   s.after(b);s.classList.add("jpnative");s.tabIndex=-1;s.setAttribute("aria-hidden","true");
+   s._jp=()=>{
+    const o=s.selectedOptions[0]||s.options[0];if(!o)return;
+    b.disabled=s.disabled;b.innerHTML=item(o)+'<span aria-hidden="true">⌄</span>';
+    b.setAttribute("aria-label",o.value&&o.value!=="__new"?label+" · "+fullName(o.value):label+" · "+caption(o));
+   };
+   s._jp();s.addEventListener("change",s._jp);
+   s.addEventListener("invalid",e=>{e.preventDefault();if(!document.querySelector(".jpdialog[open]"))b.click()});
+   b.onclick=()=>{
+    if(chooser?.open||s.disabled)return;
+    const d=document.createElement("dialog");chooser=d;d.className="j27 jdialog jpdialog";
+    d.setAttribute("aria-label",label);
+    const hint=L("Search by first or last name","Chercher par prénom ou nom");
+    d.innerHTML='<header><strong>'+esc(label)+'</strong><button type="button" class="jbtn" aria-label="'+L("Close","Fermer")+'">×</button></header><input type="search" autocomplete="off" autofocus aria-label="'+hint+'" placeholder="'+hint+'"><small role="status"></small><div class="jplist"></div>';
+    const input=d.querySelector("input"),list=d.lastElementChild;
+    const rows=[...s.options].filter(o=>!o.disabled&&(o.value||s.dataset.jfield==="a"||s.matches(".pnsel,.es,.ea"))).map(o=>({o,key:fold(o.value+" "+caption(o)+" "+(o.value?fullName(o.value):""))}));
+    function renderList(){
+     const terms=fold(input.value).split(" ");
+     const found=rows.filter(r=>r.o.value==="__new"||terms.every(k=>r.key.includes(k)));
+     const count=found.filter(r=>r.o.value&&r.o.value!=="__new").length;
+     d.querySelector("small").textContent=count?count+" "+L(count===1?"player":"players",count===1?"joueur":"joueurs"):L("No player found","Aucun joueur trouvé");
+     list.innerHTML=found.map(({o})=>'<button type="button" data-idx="'+o.index+'" aria-pressed="'+o.selected+'">'+item(o)+(o.selected?'<b aria-hidden="true">✓</b>':'')+'</button>').join("");
+     list.scrollTop=0;
+    }
+    input.oninput=renderList;
+    d.querySelector("button").onclick=()=>d.close();
+    d.onclick=e=>{
+     const row=e.target.closest("[data-idx]");if(!row)return;
+     const o=s.options[+row.dataset.idx];if(!o||o.disabled||!s.isConnected)return d.close();
+     s.selectedIndex=o.index;d.close();chooser=null;s.dispatchEvent(new Event("change",{bubbles:true}));
+    };
+    d.onkeydown=e=>{
+     const keys=[...list.children],i=keys.indexOf(e.target);
+     if(e.key==="Enter"&&e.target===input){e.preventDefault();keys[0]?.click()}
+     if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();(e.key==="ArrowDown"?keys[i+1]:keys[i-1]||input)?.focus()}
+    };
+    d.onclose=()=>{if(chooser===d)chooser=null;d.remove()};
+    document.body.append(d);renderList();d.showModal();input.focus();
+   };
+  }
+ }
+ document.addEventListener("error",e=>{if(e.target.classList?.contains("jpphoto"))e.target.remove()},true);
  const kinds={free:["Free kick","Coup franc"],corner:["Corner","Corner"],head:["Header","Tête"],pen:["Penalty","Penalty"],tap:["Tap-in","Tap-in"],open:["Open play","Tir dans le jeu"]};
  const kind=k=>kinds[k]?L(...kinds[k]):"—";
  const pct=(n,d)=>d?Math.round(1000*n/d)/10:null;
@@ -125,7 +185,7 @@ const J27=(()=>{
  }
  function review(){
   return '<section class="card"><h2>'+L("Match review","Bilan du match")+'</h2>'+form.teams.map((tm,i)=>'<p><b>'+esc(tm.label)+'</b> · '+players(tm).length+' '+L("players","joueurs")+' · '+tm.shots+' '+L("shots on target","tirs cadrés")+'</p>').join("")+
-   (form.friendly?'':'<h3>'+t("motm")+'</h3><div class="jchoices">'+form.teams.flatMap((tm,i)=>players(tm).map(n=>btn("star:"+i+":"+tm.roster.findIndex(p=>p.n===n),esc(n)+'<small>'+esc(tm.label)+' · '+form.events.filter(e=>e.s===n&&!e.og).length+' '+t("gs")+' · '+form.events.filter(e=>e.a===n).length+' '+t("as_")+'</small>',form.motm===n?"chosen":""))).join("")+btn("clear",L("No award","Sans attribution"),!form.motm?"chosen":"")+'</div>')+
+   (form.friendly?'':'<h3>'+t("motm")+'</h3><div class="jchoices">'+form.teams.flatMap((tm,i)=>players(tm).map(n=>btn("star:"+i+":"+tm.roster.findIndex(p=>p.n===n),portrait(n)+esc(fullName(n))+'<small>'+esc(tm.label)+' · '+form.events.filter(e=>e.s===n&&!e.og).length+' '+t("gs")+' · '+form.events.filter(e=>e.a===n).length+' '+t("as_")+'</small>',form.motm===n?"chosen":""))).join("")+btn("clear",L("No award","Sans attribution"),!form.motm?"chosen":"")+'</div>')+
    '<label>'+L("Match notes","Notes du match")+'<textarea maxlength="3000" data-jfield="notes">'+esc(form.notes)+'</textarea></label>'+
    (room.live&&!form.ended?"":btn("finish",practice?L("Finish practice","Terminer la simulation"):L("Publish final score","Publier le résultat"),"primary full"))+'</section>';
  }
@@ -139,7 +199,7 @@ const J27=(()=>{
    pick("kind",Object.keys(kinds).map(k=>[k,kind(k)]),e.kind,L("Goal type","Type de but"))+
    '<label><input type="checkbox" '+(e.og?'checked':'')+'> '+L("Own goal by this team","But contre son camp de cette équipe")+'</label><p role="alert"></p><div class="jrow">'+btn("cancel",L("Cancel","Annuler"))+'<button class="jbtn primary">'+L("Save goal","Valider le but")+'</button></div></form>';
   document.body.append(d);const f=d.firstElementChild,field=k=>d.querySelector('[data-jfield="'+k+'"]'),og=f.querySelector('[type=checkbox]');
-  const update=()=>{field("a").disabled=og.checked;if(og.checked||field("s").value===field("a").value)field("a").value="";for(const o of field("a").options)o.disabled=!!o.value&&o.value===field("s").value};
+  const update=()=>{field("a").disabled=og.checked;if(og.checked||field("s").value===field("a").value)field("a").value="";field("a")._jp?.();for(const o of field("a").options)o.disabled=!!o.value&&o.value===field("s").value};
   f.onchange=update;update();field("s").required=true;
   d.querySelector('[data-jdo]').onclick=()=>d.close();d.onclose=()=>{dialog=null;d.remove()};
   f.onsubmit=async event=>{
@@ -153,7 +213,7 @@ const J27=(()=>{
    const b=clone(form);if(index<0)b.events.push(goal);else b.events[index]=goal;
    b.teams[i].shots+=normal(b,i)-normal(form,i);
    if(await save(b))d.close();else d.querySelector('[role=alert]').textContent=L("Not saved. Check the latest score and try again.","Non enregistré. Vérifie le dernier score et réessaie.");
-  };d.showModal();
+  };enhance(d);d.showModal();
  }
  const seconds=()=>Math.max(0,Math.floor((Date.now()+offset-Date.parse(room.started))/1000));
  const elapsed=n=>n==null?"—":[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,"0")).join(":");
@@ -187,7 +247,7 @@ const J27=(()=>{
    if(found)Object.assign(found,{status:"sub",entry});else roster.push({n,status:"sub",entry});
    if(await save(b)){d.close();msg(n+" · "+tm.label+(entry!=null?" · "+elapsed(entry):""))}
    else if(d.open)notice.textContent=L("Save failed. Retry.","Échec. Réessaie.");
-  };d.showModal();
+  };enhance(d);d.showModal();
  }
  function statDialog(i,j){
   const d=document.createElement("dialog");dialog=d;d.className="j27 jdialog";
@@ -223,7 +283,7 @@ const J27=(()=>{
   if(practice&&!room)html+=btn("leave",L("Exit practice","Quitter la simulation"));if(!room)html+=btn("begin",mode==="live"?L("Kick off","Donner le coup d’envoi"):L("Enter match","Saisir le match"),"primary full");
   else if(live)html+=btn("stop",L("Full time · stop clock","Fin du match · arrêter le chrono"),"full");
   if(room)html+='<div class="jrow">'+btn("leave",L("Leave sheet","Quitter la feuille"))+(!practice&&(room.owner||isAdmin)?btn("discard",L("Discard draft","Abandonner le brouillon"),"danger"):"")+'</div>';
-  box.innerHTML=html;
+  box.innerHTML=html;enhance(box);
  }
  function adopt(x){
   room=x;form=x.body;offset=Date.parse(x.now)-Date.now();draw();
@@ -314,14 +374,14 @@ const J27=(()=>{
   await save(b);
  }
  async function poll(box){
-  if(busy||practice||!box.isConnected||document.hidden||dialog||box.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea"))return;
+  if(busy||practice||!box.isConnected||document.hidden||chooser||dialog||box.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea"))return;
   const id=room?.id,rev=room?.rev;
   try{
    const res=await rpc(id?"read":"list",id,rev);
    if(!box.isConnected||busy||dialog||id!==room?.id||rev!==room?.rev)return;
    if(!id){$("jrooms").innerHTML=res.length?'<h3>'+L("Resume or join","Reprendre ou rejoindre")+'</h3>'+res.map(x=>btn("join:"+x.id,esc(x.labels.join(" · "))+" · "+date(x.started)+" "+clock(x.started))).join(""):"";return}
    if(res.closed){room=null;form=null;await loadAll();render();return}
-   if(!res.unchanged&&!box.contains(document.activeElement?.closest("input,select,textarea")))adopt(res);
+   if(!chooser&&!res.unchanged&&!box.contains(document.activeElement?.closest("input,select,textarea")))adopt(res);
    if($("jrev"))$("jrev").textContent=L("Shared sheet","Feuille partagée")+" · "+(room.by||"JFL")+" · v"+room.rev;
   }catch{if($("jrev"))$("jrev").textContent=L("Reconnecting…","Reconnexion…")}
  }
@@ -342,5 +402,5 @@ const J27=(()=>{
   draw();poll(box);
  }
  function demo(){if(room&&!practice)return toast(L("Leave the active sheet first.","Quitte d’abord la feuille active."));form=newForm();practice=true;mode="live";room=null;S.edit=null;tab="add";render();window.scrollTo(0,0)}
- return {access,allowed,roles,mount,demo,isPractice:()=>practice,report,profile,events,promo,columns,metric,value,extra,add,kind,hint,elapsed,exact};
+ return {enhance,access,allowed,roles,mount,demo,isPractice:()=>practice,report,profile,events,promo,columns,metric,value,extra,add,kind,hint,elapsed,exact};
 })();
