@@ -66,3 +66,62 @@ dialog.jpdialog[open]{display:flex;flex-direction:column;width:min(460px,95vw);h
 .jplist button{background:transparent;border-color:transparent;margin-bottom:3px}
 .jplist button:is(:hover,:focus-visible,[aria-pressed=true]),.jpopen:hover{background:color-mix(in srgb,var(--ac) 10%,var(--card));border-color:var(--ac);outline-offset:-2px}
 .jplist .jpface{width:42px;height:42px}
+
+/* Match desk and published match sheet */
+.j27 .jteam,.j27 .jrteam{background:linear-gradient(165deg,color-mix(in srgb,var(--side) 8%,transparent),transparent 135px),var(--card);border-radius:16px}
+.j27 .jteam{border-top:3px solid var(--side)}
+.j27 .jscore{box-shadow:0 5px 16px #0002;border:1px solid #ffffff20;background:linear-gradient(125deg,#18272c,#101619);font-variant-numeric:tabular-nums}
+.j27 .jscore>div{min-width:0}
+.j27 .jscore small{margin:0}
+.j27 .jtabs,.j27 .jdates,.j27 .jshots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:5px}
+.j27 .jtabs .jbtn{padding:8px 3px;font-size:clamp(12px,2vw,15px);line-height:1.15}
+.j27 .jtabs .chosen{color:var(--jl)}
+.j27 .jdates{grid-template-columns:1.4fr 1fr 1fr;gap:12px}
+.j27 .jdates input{max-width:100%;appearance:none;-webkit-appearance:none}
+.j27 .jshots{grid-template-columns:44px minmax(0,1fr) 44px;align-items:end}
+.j27 .jshots input{text-align:center;font-weight:800;padding:4px}
+.j27 .jshots label{text-align:center}
+.j27 .jshots .jbtn{padding:0;font-size:21px}
+.j27 .jline .jpface{flex:0 0 34px;height:34px}
+.j27 .jroster{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(90px,30%) 44px;margin:6px 0;padding-top:6px}
+.j27 .jroster select{width:100%;max-width:none;margin:0;padding:5px}
+.j27 .jroster button{background:transparent;color:var(--mut);border-color:transparent;font-size:20px}
+.j27 .jchoices .jbtn{text-align:center}
+.j27 .jrhead,.j27 .jrteam h3,.j27 .jrteams,.j27 .jrperson{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.j27 .jrhead{flex-wrap:wrap;margin-bottom:18px}
+.j27 .jrhead h2,.j27 .jrteam h3{margin:0}
+.j27 .jrhead>span,.j27 .jrcomparison span{color:var(--mut);font-size:13px}
+.j27 .jrteams strong{flex:1 1 0;overflow-wrap:anywhere;border-bottom:3px solid var(--side);padding:5px 0}
+.j27 .jrteams strong:last-child{text-align:right}
+.j27 .jrcomparison{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid var(--line);font-size:16px;font-variant-numeric:tabular-nums}
+.j27 .jrcomparison b:last-child{text-align:right}
+.j27 .jrteam{border:1px solid var(--line);padding:12px 14px}
+.j27 .jrteam h3{font-size:16px;border-left:4px solid var(--side);padding-left:10px;margin:4px 0 12px}
+.j27 .jrteam h3 small{white-space:nowrap}
+.j27 .jrperson{border-top:1px solid var(--line);padding:9px 0}
+.j27 .jrperson>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.j27 .jrperson small{margin:0;color:var(--jl)}
+.j27 .jrperson b{font-size:12px}
+.j27 .jrperson a{white-space:normal}
+.j27 .jrperson:last-child{padding-bottom:0}
+.j27.jrreport .jsides{margin-bottom:0}
+.j27 #jrooms button{width:100%;margin:4px 0 12px;justify-content:flex-start}
+@media(max-width:660px){
+.j27 .jdates{grid-template-columns:1fr 1fr}
+.j27 .jdates label:first-child{grid-column:1/-1}
+.j27 .jplay{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.j27 .jplay .jteam{padding:10px 7px;text-align:center}
+.j27 .jplay h3{font-size:14px;line-height:1.25;min-height:2.5em;margin-bottom:4px;display:grid;place-items:center}
+.j27 .jplay p{font-size:12px;margin-bottom:0}
+.j27 .jshots{grid-template-columns:1fr 1fr;gap:4px}
+.j27 .jshots label{grid-row:1;grid-column:1/-1}
+.j27 .jplay .jbtn{padding:6px 2px}
+.j27 .jscore{grid-template-columns:1fr minmax(88px,32%) 1fr}
+.j27 .jscore small{font-size:10px}
+.j27 .jscore strong{font-size:13px}
+.j27 .jroster{gap:4px;font-size:13px}
+.j27 .jrperson b{max-width:26%}
+.j27 .jline.jroster .jpface{width:28px;height:28px}
+.j27 .jtabs .jbtn{overflow-wrap:anywhere}
+}
+@media(max-width:375px){.j27 .jroster{grid-template-columns:minmax(0,1fr) 86px 44px}.j27 .jroster .jpface{display:none}}

@@ -188,8 +188,8 @@ function comebackPanel(rows){
     ${rows.length?"":phrase("No comeback wins for these filters.","Aucune remontée victorieuse pour ces filtres.")}</section>`;
 }
 function gameCard(g){
-  const edit=isAdmin?`<div class="match-edit"><button class="del" aria-label="${t("editg")}" data-ed="${esc(g.id)}">${ic("edit")}</button>
-    <button class="del" aria-label="${phrase("Delete","Supprimer")}" data-del="${esc(g.id)}">${ic("trash")}</button></div>`:"";
+  const edit=J27.canEdit(g)?`<div class="match-edit"><button class="del" aria-label="${t("editg")}" data-ed="${esc(g.id)}">${ic("edit")}</button>
+    ${isAdmin?`<button class="del" aria-label="${phrase("Delete","Supprimer")}" data-del="${esc(g.id)}">${ic("trash")}</button>`:""}</div>`:"";
   const leader=g.motm&&!isNA(g.motm)?`<div class="fixture-star">${ic("star",14)} ${playerLink(g.motm)}</div>`:"";
   return `<article class="match-card fixture" data-game="${esc(g.id)}"${matchBannerColors(g)}>
     <div class="fixture-main"><div class="fixture-date"><span>${matchLink(g,fd(g.date))}</span>${competitionLink(g.type,matchTypeLabel(g))}</div>
@@ -215,7 +215,7 @@ function reportPage(g){
   <div>${neighbor(1,phrase("‹ Previous","‹ Précédent"))}${neighbor(-1,phrase("Next ›","Suivant ›"))}</div></div>
   <article class="report"${matchBannerColors(g)}><header class="match-hero">
     <div class="report-meta">${competitionLink(g.type,matchTypeLabel(g))}<time>${fd(g.date)}</time></div>
-    ${fixtureScore(g,true)}<div class="report-tools">${shareControl(g)}${isAdmin?`<button id="report-edit" class="btn">${ic("edit")} ${t("editg")}</button>`:""}</div></header>
+    ${fixtureScore(g,true)}<div class="report-tools">${shareControl(g)}${J27.canEdit(g)?`<button id="report-edit" class="btn">${ic("edit")} ${t("editg")}</button>`:""}</div></header>
     ${J27.report(g)}<div class="report-grid"><section class="card events"><h2>${t("vtl")}</h2>${tlHTML(g)}</section>
     <div>${star}${gameSummary(g)}${g.match_notes?`<section class="card"><h2>${phrase("Match notes","Notes du match")}</h2><p class="plain-text">${esc(g.match_notes)}</p></section>`:""}</div></div>
     <section class="card"><h2>${phrase("Player performances","Performances individuelles")}</h2>${teamsBox(g)}</section>${chatPanel(g)}</article>`;

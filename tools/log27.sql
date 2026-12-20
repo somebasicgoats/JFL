@@ -10,8 +10,21 @@ create table jfl_live.rooms(
 alter table jfl_live.rooms enable row level security;
 alter table jfl_live.loggers enable row level security;
 alter table public.games add column if not exists match_log jsonb;
-create or replace function public.jfl_log27(op text, room uuid default null, version_no integer default null, payload jsonb default null)
-returns jsonb language plpgsql security definer set search_path='' as $$
+create table if not exists jfl_live.contributors(
+ uid uuid not null references public.profiles(id) on delete cascade,
+ draft_id uuid references jfl_live.rooms(id) on delete cascade,
+ game_id uuid references public.games(id) on delete cascade,
+ check (num_nonnulls(draft_id,game_id)=1),
+ unique(uid,draft_id),unique(uid,game_id)
+);
+alter table jfl_live.contributors enable row level security;
+revoke all on jfl_live.contributors from public,anon,authenticated;
+CREATE OR REPLACE FUNCTION public.jfl_log27(op text, room uuid DEFAULT NULL::uuid, version_no integer DEFAULT NULL::integer, payload jsonb DEFAULT NULL::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
  #variable_conflict use_variable
 declare
  u uuid:=auth.uid(); adm boolean:=coalesce(public.jfl_admin(),false);
@@ -29,11 +42,14 @@ begin
   return coalesce((select jsonb_agg(uid) from jfl_live.loggers),'[]');
  end if;
  if not allowed then raise exception 'Logger required';end if;
+ if op='editable' then
+  return coalesce((select jsonb_agg(c.game_id) from jfl_live.contributors c where c.uid=u and c.game_id is not null),'[]'::jsonb);
+ end if;
  if op='list' then
-  return coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'started',x.started,'live',x.live,'labels',jsonb_build_array(x.body#>>'{teams,0,label}',x.body#>>'{teams,1,label}'),'editing',x.original is not null) order by x.started desc) from jfl_live.rooms x where adm or x.original is null),'[]');
+  return coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'started',x.started,'live',x.live,'labels',jsonb_build_array(x.body#>>'{teams,0,label}',x.body#>>'{teams,1,label}'),'editing',x.original is not null) order by x.started desc) from jfl_live.rooms x where adm or x.original is null or exists(select from jfl_live.contributors c where c.uid=u and c.game_id=x.original)),'[]');
  end if;
  if op='edit' then
-  if not adm then raise exception 'Admin only';end if;
+  if not adm and not exists(select from jfl_live.contributors c where c.uid=u and c.game_id=room) then raise exception 'Admin only';end if;
   select * into strict oldgame from public.games where id=room and match_log is not null for update;
   select * into r from jfl_live.rooms where original=room;
   if not found then
@@ -49,7 +65,7 @@ begin
   if op='read' then select * into r from jfl_live.rooms where id=room;
   else select * into r from jfl_live.rooms where id=room for update;end if;
   if not found then return '{"closed":true}'; end if;
-  if not adm and r.original is not null then raise exception 'Admin only';end if;
+  if not adm and r.original is not null and not exists(select from jfl_live.contributors c where c.uid=u and c.game_id=r.original) then raise exception 'Admin only';end if;
   if op='read' then
    if r.rev=version_no then return jsonb_build_object('unchanged',true,'now',now());end if;
   elsif r.rev is distinct from version_no then return '{"conflict":true}';
@@ -61,6 +77,9 @@ begin
    if r.live then
     payload:=payload-'ended'-'duration';
     if r.body ? 'ended' then payload:=payload||jsonb_build_object('ended',r.body->'ended','duration',r.body->'duration');end if;
+   end if;
+   if r.original is null then
+    insert into jfl_live.contributors(uid,draft_id) values(u,r.id) on conflict do nothing;
    end if;
    update jfl_live.rooms set body=payload,rev=rev+1,editor=u where id=r.id returning * into r;
   elsif op='stop' and r.live and not (r.body ? 'ended') then
@@ -85,7 +104,7 @@ begin
     for ev in select value from jsonb_array_elements(b->'events') loop
      if coalesce(ev->>'t','') not in ('0','1') or jsonb_typeof(ev->'t')<>'number' or coalesce(ev->>'og','') not in ('0','1') or jsonb_typeof(ev->'og')<>'number' then raise exception 'Invalid goal';end if;
      if (ev->>'t')::int<>i then continue;end if;
-     if not(coalesce(ev->>'s','')=any(side)) or coalesce(ev->>'kind','') not in ('free','corner','head','pen','tap','open') or (ev->>'m')::int not between 0 and 1440 or (ev->>'sec')::int not between 0 and (b->>'duration')::int then raise exception 'Invalid scorer or goal';end if;
+     if not(coalesce(ev->>'s','')=any(side)) or coalesce(ev->>'kind','') not in ('','free','corner','head','pen','tap','open') or (ev->>'m')::int not between 0 and 1440 or (ev->>'sec')::int not between 0 and (b->>'duration')::int then raise exception 'Invalid scorer or goal';end if;
      if coalesce(ev->>'a','')<>'' and (not((ev->>'a')=any(side)) or ev->>'a'=ev->>'s' or ev->>'og'='1') then raise exception 'Invalid assist';end if;
      j:=case when ev->>'og'='1' then 2-i else i+1 end;
      goals[j]:=goals[j]+1;if ev->>'og'='0' then normal[j]:=normal[j]+1;end if;
@@ -105,6 +124,10 @@ begin
    if r.original is null then
     insert into public.games(date,type,teams,events,match_notes,motm,friendly,ts,match_log)
      values(dt,mode,teams,b->'events',b->>'notes',star,friendly,(extract(epoch from r.started)*1000)::bigint,jsonb_build_object('started',r.started,'body',b)) returning id into target;
+    insert into jfl_live.contributors(uid,game_id)
+     select p.id,target from public.profiles p where p.id in (u,r.creator,r.editor)
+      or exists(select from jfl_live.contributors c where c.draft_id=r.id and c.uid=p.id)
+     on conflict do nothing;
    else
     update public.games set teams=teams,type=mode,events=b->'events',match_notes=b->>'notes',motm=star,friendly=friendly,match_log=jsonb_build_object('started',r.started,'body',b)
     where games.id=r.original and games.ts=r.base_ts returning games.id into target;
@@ -114,6 +137,7 @@ begin
   else raise exception 'Invalid operation';end if;
  end if;
  return jsonb_build_object('id',r.id,'rev',r.rev,'started',r.started,'live',r.live,'body',r.body,'now',now(),'owner',r.creator=u,'editing',r.original is not null,'by',(select name from public.profiles where id=r.editor));
-end $$;
+end $function$
+;
 revoke all on function public.jfl_log27(text,uuid,integer,jsonb) from public,anon;
 grant execute on function public.jfl_log27(text,uuid,integer,jsonb) to authenticated;
