@@ -32,7 +32,7 @@ const J27=(()=>{
     const d=document.createElement("dialog");chooser=d;d.className="j27 jdialog jpdialog";
     d.setAttribute("aria-label",label);
     const hint=L("Search by first or last name","Chercher par prénom ou nom");
-    d.innerHTML='<header><strong>'+esc(label)+'</strong><button type="button" class="jbtn" aria-label="'+L("Close","Fermer")+'">×</button></header><input type="search" autocomplete="off" autofocus aria-label="'+hint+'" placeholder="'+hint+'"><small role="status"></small><div class="jplist"></div>';
+    d.innerHTML='<header><strong>'+esc(label)+'</strong><button type="button" class="jbtn" aria-label="'+L("Close","Fermer")+'">×</button></header><input type="search" autocomplete="off" aria-label="'+hint+'" placeholder="'+hint+'"><small role="status"></small><div class="jplist"></div>';
     const input=d.querySelector("input"),list=d.lastElementChild;
     const rows=[...s.options].filter(o=>!o.disabled&&(o.value||s.dataset.jfield==="a"||s.matches(".pnsel,.es,.ea"))).map(o=>({o,key:fold(o.value+" "+caption(o)+" "+(o.value?fullName(o.value):""))}));
     function renderList(){
@@ -56,7 +56,10 @@ const J27=(()=>{
      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();(e.key==="ArrowDown"?keys[i+1]:keys[i-1]||input)?.focus()}
     };
     d.onclose=()=>{if(chooser===d)chooser=null;d.remove()};
-    document.body.append(d);renderList();d.showModal();input.focus();
+    const touch=navigator.maxTouchPoints>0||matchMedia("(any-pointer: coarse)").matches;
+    const initial=touch?d.querySelector("button"):input;
+    initial.setAttribute("autofocus","");
+    document.body.append(d);renderList();d.showModal();
    };
   }
  }
