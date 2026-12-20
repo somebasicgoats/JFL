@@ -41,7 +41,7 @@ begin
    values(u,(oldgame.match_log->>'started')::timestamptz,false,oldgame.match_log->'body',room,oldgame.ts,u) returning * into r;
   end if;
  elsif op in ('start','manual') then
-  if op='manual' and (payload->>'date' is null or (payload->>'date')::date<'2027-01-01') then raise exception '2027+';end if;
+  if op='manual' and (payload->>'date' is null or (payload->>'date')::date<'2026-01-01') then raise exception '2026+';end if;
   if jsonb_typeof(payload->'teams') is distinct from 'array' or jsonb_array_length(payload->'teams')<>2 or octet_length(payload::text)>100000 then raise exception 'Invalid teams';end if;
   insert into jfl_live.rooms(creator,started,live,body,editor)
    values(u,case when op='start' then clock_timestamp() else ((payload->>'date')||' '||coalesce(nullif(payload->>'time',''),'12:00'))::timestamp at time zone 'America/Toronto' end,op='start',case when op='start' then payload-'ended'-'duration' else payload end,u) returning * into r;
@@ -68,7 +68,7 @@ begin
   elsif op='publish' then
    b:=r.body;dt:=(r.started at time zone 'America/Toronto')::date;mode:=b->>'type';friendly:=coalesce((b->>'friendly')::boolean,false);star:=nullif(b->>'motm','');
    if (b->>'duration') is null or (b->>'duration')::int not between 1 and 86400 or (r.live and b->>'ended' is null) then raise exception 'Duration required';end if;
-   if dt<'2027-01-01' and not r.live and r.original is null then raise exception '2027+';end if;
+   if dt<'2026-01-01' and not r.live and r.original is null then raise exception '2026+';end if;
    if mode is null or mode not in ('scrimmage','vs') or jsonb_typeof(b->'events') is distinct from 'array' or length(b->>'notes')>3000 then raise exception 'Invalid match';end if;
    for i in 0..1 loop
     tm:=b->'teams'->i;side:='{}';

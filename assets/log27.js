@@ -142,7 +142,7 @@ const J27=(()=>{
  const pool=()=>[...new Map([...names(),...S.accts.map(a=>a.name),...form.teams.flatMap(t=>t.roster.map(p=>p.n))].filter(n=>n&&!isNA(n)).map(n=>[nk(n),n])).values()].sort((a,b)=>a.localeCompare(b));
  const players=tm=>tm.roster.filter(p=>p.status!=="bench").map(p=>p.n);
  const msg=x=>{if($("jnotice"))$("jnotice").textContent=x;else toast(x)};
- const newForm=()=>({type:"scrimmage",friendly:false,notes:"",date:today<"2027-01-01"?"2027-01-01":today,time:"12:00",motm:"",teams:TYPES.scrimmage.teams.map((n,i)=>({label:tn(n),color:defaultColor(n,i),captain:"",keeper:"",shots:0,roster:[]})),events:[]});
+ const newForm=()=>({type:"scrimmage",friendly:false,notes:"",date:date(Date.now()),time:"12:00",motm:"",teams:TYPES.scrimmage.teams.map((n,i)=>({label:tn(n),color:defaultColor(n,i),captain:"",keeper:"",shots:0,roster:[]})),events:[]});
  function check(b){
   for(const tm of b.teams){
    const ns=players(tm);
@@ -273,7 +273,7 @@ const J27=(()=>{
   if(!room){
    html+='<div class="jrow">'+btn("live",L("Live","En direct"),mode==="live"?"chosen":"")+btn("manual",L("After the match","Après le match"),mode==="manual"?"chosen":"")+(isAdmin&&!practice?btn("archive",L("2026 archive","Archives 2026")):"")+'</div>'+
    '<section class="card"><div class="jrow">'+pick("type",Object.keys(TYPES).map(k=>[k,tyl(k)]),b.type,L("Format","Format"))+pick("friendly",[["0",L("Competitive","Compétition")],["1",L("Friendly","Amical")]],b.friendly?"1":"0",L("Category","Catégorie"))+'</div>'+
-   (mode==="manual"?'<div class="jrow">'+input("date","date",b.date,L("Date","Date"),'min="2027-01-01"')+input("time","time",b.time,L("Kickoff","Début"))+input("minutes","number",b.duration?b.duration/60:"",L("Duration (min)","Durée (min)"),'min="1" max="300"')+'</div>':'<p class="hint">'+L("Kickoff saves the date and time in Laval. Other loggers can then join the sheet.","Le coup d’envoi enregistre la date et l’heure de Laval. Les autres loggers pourront alors rejoindre la feuille.")+'</p>')+'</section>';
+   (mode==="manual"?'<div class="jrow">'+input("date","date",b.date,L("Date","Date"),'min="2026-01-01"')+input("time","time",b.time,L("Kickoff","Début"))+input("minutes","number",b.duration?b.duration/60:"",L("Duration (min)","Durée (min)"),'min="1" max="300"')+'</div>':'<p class="hint">'+L("Kickoff saves the date and time in Laval. Other loggers can then join the sheet.","Le coup d’envoi enregistre la date et l’heure de Laval. Les autres loggers pourront alors rejoindre la feuille.")+'</p>')+'</section>';
   }else{
    html+='<div class="jscore"><strong>'+esc(b.teams[0].label)+'</strong><div><small>'+date(room.started)+' · '+exact(room.started)+'</small><b>'+goals(b,0)+' – '+goals(b,1)+'</b><span id="jclock">'+elapsed(live?seconds():b.duration)+'</span></div><strong>'+esc(b.teams[1].label)+'</strong></div>'+
     '<div class="jrow">'+[["score",L("Score","Score")],["team",L("Squads","Effectifs")],["player",L("Player stats","Stats joueurs")],["review",L("Finish","Bilan")]].map(([k,x])=>btn("panel:"+k,x,k===panel?"chosen":"")).join("")+'</div>';
@@ -325,7 +325,11 @@ const J27=(()=>{
   if(a==="panel"){panel=x;draw();$("desk27").scrollIntoView({block:"start"});return}
   if(a==="begin"){
    const error=check(b);if(error)return msg(error);
-   if(mode==="manual"&&(!b.date||b.date<"2027-01-01"||!b.time||!Number.isInteger(b.duration)||b.duration<60||b.duration>18000))return msg(L("Enter the date, time and duration (1–300 min).","Indique la date, l’heure et la durée (1 à 300 min)."));
+   if(mode==="manual"){
+    if(!b.date||b.date<"2026-01-01")return msg(L("Choose a date from January 1, 2026 onward.","Choisis une date à partir du 1er janvier 2026."));
+    if(!b.time)return msg(L("Enter the kickoff time.","Indique l’heure de début."));
+    if(!Number.isInteger(b.duration)||b.duration<60||b.duration>18000)return msg(L("Duration must be 1–300 minutes.","La durée doit être comprise entre 1 et 300 minutes."));
+   }
    if(practice){const now=new Date().toISOString();offset=0;panel="score";adopt({started:now,live:mode==="live",now,body:b});return}
    if(mode==="live"&&date(Date.now())<"2027-01-01"&&!confirm(L("Start a real match dated today in Laval? Use practice for a test.","Commencer un vrai match daté d’aujourd’hui à Laval ? Pour un test, utilise la simulation.")))return;
    return send(mode==="live"?"start":"manual",b);
@@ -382,7 +386,7 @@ const J27=(()=>{
   try{
    const res=await rpc(id?"read":"list",id,rev);
    if(!box.isConnected||busy||dialog||id!==room?.id||rev!==room?.rev)return;
-   if(!id){$("jrooms").innerHTML=res.length?'<h3>'+L("Resume or join","Reprendre ou rejoindre")+'</h3>'+res.map(x=>btn("join:"+x.id,esc(x.labels.join(" · "))+" · "+date(x.started)+" "+clock(x.started))).join(""):"";return}
+   if(!id){$("jrooms").innerHTML=res.length?'<h3>'+L("Resume or join","Reprendre ou rejoindre")+'</h3>'+res.map(x=>btn("join:"+x.id,(x.live?L("Live","Direct"):L("Draft","Brouillon"))+" · "+esc(x.labels.join(" · "))+" · "+date(x.started)+" "+clock(x.started))).join(""):"";return}
    if(res.closed){room=null;form=null;await loadAll();render();return}
    if(!chooser&&!res.unchanged&&!box.contains(document.activeElement?.closest("input,select,textarea")))adopt(res);
    if($("jrev"))$("jrev").textContent=L("Shared sheet","Feuille partagée")+" · "+(room.by||"JFL")+" · v"+room.rev;
