@@ -31,6 +31,62 @@
     {
       "source": "/share/page/:id",
       "destination": "/index.html"
+    },
+    {
+      "source": "/matchs/:slug/:id",
+      "destination": "/api/share?kind=match&id=:id"
+    },
+    {
+      "source": "/joueurs/:id",
+      "destination": "/api/share?kind=player&id=:id"
+    },
+    {
+      "source": "/groupes/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/matchs/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/matchs",
+      "destination": "/matchs.html"
+    },
+    {
+      "source": "/equipes",
+      "destination": "/equipes.html"
+    },
+    {
+      "source": "/stats",
+      "destination": "/stats.html"
+    },
+    {
+      "source": "/records",
+      "destination": "/records.html"
+    },
+    {
+      "source": "/awards",
+      "destination": "/awards.html"
+    },
+    {
+      "source": "/actualites",
+      "destination": "/actualites.html"
+    },
+    {
+      "source": "/jfl-fc",
+      "destination": "/jfl-fc.html"
+    },
+    {
+      "source": "/manager",
+      "destination": "/manager.html"
+    },
+    {
+      "source": "/jeux",
+      "destination": "/jeux.html"
+    },
+    {
+      "source": "/joueurs",
+      "destination": "/joueurs.html"
     }
   ]
 }

@@ -81,7 +81,7 @@ function organizeAdmin(view){
     ["teams",l("Teams & groups","Équipes et groupes"),"ball","#team-editor,[data-league-form=group]"],
     ["league",l("League & seasons","Ligue et saisons"),"trophy","[data-league-form=league-name],[data-league-form=season]"],
     ["points",l("Award points","Points des prix"),"star","#spt,[data-league-form=points]"],
-    ["accounts",l("Accounts","Comptes"),"user","#rename-form"],
+    ["accounts",l("Accounts & access","Comptes et accès"),"user","#rename-form"],
     ["manager",t("manager"),"wand","[data-league-form=career-roster],[data-career-admin-output]"],
     ["setup",l("Database","Base de données"),"bars","#setup-sql"]
   ];
@@ -94,12 +94,19 @@ function organizeAdmin(view){
   area.className="admin-area";
   area.innerHTML=`<div class="admin-heading"><div><small>${esc(config("league-name",t("app")))}</small><h1>Administration</h1></div>
     <button class="btn" data-go="add">+ ${l("Add match","Ajouter un match")}</button></div>
+    <label class="admin-jump">${l("Manage","Gérer")}<select>${groups.map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join("")}</select></label>
     <div class="admin-layout"><div class="admin-menu">${groups.map(([id,name,icon])=>`<button data-section="${id}">${ic(icon,17)} ${esc(name)}</button>`).join("")}</div>
     <div class="admin-body"></div></div>`;
   const body=area.querySelector(".admin-body"),menu=area.querySelector(".admin-menu");
   body.append(...cards);view.append(area);
   cards.unshift(membershipPanel(body));
+  const jump=area.querySelector(".admin-jump select");
+  jump.onchange=()=>display(jump.value);
+  const access=document.createElement("div");
+  access.dataset.panel="accounts";cards.push(access);body.append(access);
   function display(id){
+    jump.value=id;
+    if(id==="accounts"&&!access.childElementCount)J27.roles(access);
     adminSection=id;
     for(const b of menu.children)b.setAttribute("aria-pressed",String(b.dataset.section===id));
     const active=menu.querySelector('[aria-pressed="true"]');
