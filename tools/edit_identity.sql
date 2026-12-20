@@ -1,7 +1,9 @@
--- Rename the account and its roster references in one transaction.
-create or replace function public.jfl_edit_identity(
- account_id uuid, expected_name text, new_name text, given_name text, family_name text
-) returns void language plpgsql security definer set search_path='' as $fn$
+CREATE OR REPLACE FUNCTION public.jfl_edit_identity(account_id uuid, expected_name text, new_name text, given_name text, family_name text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
 declare
  oldn text; oldk text; newk text; src text; dst text;
  nn text:=btrim(regexp_replace(new_name,'[[:space:]]+',' ','g'));
@@ -18,6 +20,10 @@ begin
  if oldn is distinct from expected_name then raise exception 'JFL_STALE';end if;
  newk:=lower(nn);src:=to_jsonb(oldn)::text;dst:=to_jsonb(nn)::text;
  if oldn<>nn then
+  -- Retire only untouched edit copies. Changes or live sheets still block renaming.
+  delete from jfl_live.rooms r using public.games g
+   where r.original=g.id and not r.live and r.rev=1 and r.body=g.match_log->'body'
+   and position(src in r.body::text)>0;
   if exists(select from jfl_live.rooms r where position(src in r.body::text)>0 or exists(select from public.games g where g.id=r.original and position(src in g.teams::text)>0)) then raise exception 'JFL_IN_MATCH';end if;
   if oldk<>newk and (
    exists(select from public.players where name_key=newk)
@@ -55,6 +61,7 @@ begin
  end if;
  insert into public.players(name_key,name,first,last) values(newk,nn,fn,ln)
  on conflict(name_key) do update set name=excluded.name,first=excluded.first,last=excluded.last,ts=(extract(epoch from now())*1000)::bigint;
-end $fn$;
+end $function$
+;
 revoke all on function public.jfl_edit_identity(uuid,text,text,text,text) from public,anon;
 grant execute on function public.jfl_edit_identity(uuid,text,text,text,text) to authenticated;

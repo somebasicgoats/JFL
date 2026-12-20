@@ -100,7 +100,9 @@ begin
      used:=array_append(used,lower(nm));
      if p->>'status'<>'bench' then side:=array_append(side,nm);if nm<>'N/A' then played:=array_append(played,nm);end if;end if;
     end loop;
-    if tm->>'captain'='N/A' or tm->>'keeper'='N/A' or not(coalesce(tm->>'captain','')=any(side)) or not(coalesce(tm->>'keeper','')=any(side)) or not exists(select from jsonb_array_elements(tm->'roster') a where a->>'status'='start') then raise exception 'Captain, starters and goalkeeper required';end if;
+    if mode='vs' and i=1 and side=array['N/A'] and jsonb_array_length(tm->'roster')=1 and coalesce(tm->>'captain','')='' and coalesce(tm->>'keeper','')='' then
+     null;
+    elsif tm->>'captain'='N/A' or tm->>'keeper'='N/A' or not(coalesce(tm->>'captain','')=any(side)) or not(coalesce(tm->>'keeper','')=any(side)) or not exists(select from jsonb_array_elements(tm->'roster') a where a->>'status'='start') then raise exception 'Captain, starters and goalkeeper required';end if;
     for ev in select value from jsonb_array_elements(b->'events') loop
      if coalesce(ev->>'t','') not in ('0','1') or jsonb_typeof(ev->'t')<>'number' or coalesce(ev->>'og','') not in ('0','1') or jsonb_typeof(ev->'og')<>'number' then raise exception 'Invalid goal';end if;
      if (ev->>'t')::int<>i then continue;end if;

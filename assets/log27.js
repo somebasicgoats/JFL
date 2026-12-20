@@ -168,8 +168,10 @@ const J27=(()=>{
  const players=tm=>tm.roster.filter(p=>p.status!=="bench").map(p=>p.n);
  const msg=x=>{if($("jnotice"))$("jnotice").textContent=x;else toast(x)};
  const newForm=()=>({type:"scrimmage",friendly:false,notes:"",date:date(Date.now()),time:"12:00",motm:"",teams:TYPES.scrimmage.teams.map((n,i)=>({label:tn(n),color:defaultColor(n,i),captain:"",keeper:"",shots:0,roster:[]})),events:[]});
+ const untracked=(b,i)=>b.type==="vs"&&i===1&&b.teams[i].roster.length===1&&isNA(b.teams[i].roster[0].n)&&!b.teams[i].captain&&!b.teams[i].keeper;
  function check(b){
   for(const tm of b.teams){
+   if(tm.label.trim()&&untracked(b,b.teams.indexOf(tm)))continue;
    const ns=players(tm);
    if(!tm.label.trim()||!ns.includes(tm.captain)||!ns.includes(tm.keeper)||!tm.roster.some(p=>p.status==="start"))return L("Each team needs a name, captain, goalkeeper and starters.","Choisis un nom, un capitaine, un gardien et des titulaires par équipe.");
   }
@@ -192,7 +194,9 @@ const J27=(()=>{
  function teamPanel(tm,i){
   const other=form.teams[1-i],taken=new Set(other.roster.map(p=>nk(p.n))),mine=new Set(tm.roster.map(p=>nk(p.n)));
   const choices=pool().filter(n=>!taken.has(nk(n)));
+  if(untracked(form,i))return '<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3><p>'+L("N/A · Opposing squad not recorded. Goals count for the team.","N/A · Effectif adverse non renseigné. Les buts comptent pour l’équipe.")+'</p>'+(room?"":btn("identify",L("Enter players","Saisir les joueurs")))+'</section>';
   return '<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><div class="jrow">'+input("label:"+i,"text",tm.label,L("Team","Équipe")+' '+(i?"B":"A"),'maxlength="48"')+input("color:"+i,"color",tm.color,L("Colour","Couleur"))+'</div>'+
+  (form.type==="vs"&&i===1&&!tm.roster.length?btn("anonymous",L("Use N/A","Utiliser N/A"),"full"):"")+
   pick("captain:"+i,choices,tm.captain,L("Captain","Capitaine"),L("Select captain","Choisir le capitaine"))+
   pick("keeper:"+i,choices,tm.keeper,L("Goalkeeper","Gardien"),L("Select keeper","Choisir le gardien"))+
   '<div class="jline"><strong>'+L("Squad","Effectif")+' · '+tm.roster.length+'</strong><span>'+players(tm).length+' '+L("played","en jeu")+'</span></div>'+
@@ -207,12 +211,12 @@ const J27=(()=>{
   return '<div class="jsides jplay">'+form.teams.map((tm,i)=>{
    const other=form.teams[1-i],stops=other.shots-normal(form,1-i),rate=pct(stops,other.shots);
    return '<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3>'+
-   btn("goal:"+i,L("+ Goal","+ But"),"primary full")+btn("arrival:"+i,L("+ Add player","+ Entrée"),"full")+'<div class="jrow jshots">'+btn("minus:"+i,"−")+input("shots:"+i,"number",tm.shots,L("Shots on target","Tirs cadrés"),'min="0" max="999" inputmode="numeric"')+btn("plus:"+i,"+")+'</div><p>'+esc(tm.keeper)+' · '+stops+' '+(stops===1?L("save","arrêt"):L("saves","arrêts"))+' · '+(rate==null?"—":rate+"%")+'</p></section>';
+   btn("goal:"+i,L("+ Goal","+ But"),"primary full")+(untracked(form,i)?"":btn("arrival:"+i,L("+ Add player","+ Entrée"),"full"))+'<div class="jrow jshots">'+btn("minus:"+i,"−")+input("shots:"+i,"number",tm.shots,L("Shots on target","Tirs cadrés"),'min="0" max="999" inputmode="numeric"')+btn("plus:"+i,"+")+'</div><p>'+esc(tm.keeper||tm.label)+' · '+stops+' '+(stops===1?L("save","arrêt"):L("saves","arrêts"))+' · '+(rate==null?"—":rate+"%")+'</p></section>';
   }).join("")+'</div><p class="hint">'+L("Goals add a shot automatically, except own goals. Use + for saved shots. One keeper per team for the entire match.","Un but ajoute un tir cadré, sauf un CSC. Utilise + pour un tir arrêté. Un gardien par équipe pour tout le match.")+'</p>'+
   '<section class="card"><h2>'+L("Goals","Buts")+'</h2>'+form.events.map((e,j)=>'<div class="jline"><b>'+(e.sec!=null?elapsed(e.sec):'—')+'</b><span>'+esc(e.s)+(e.og?' · '+t("og"):'')+(e.kind?' · '+kind(e.kind):'')+(e.sec!=null?' · '+exact(Date.parse(room.started)+1000*e.sec):'')+(e.a?'<br>'+L("Assist","Passe")+' · '+esc(e.a):'')+'</span>'+btn("correct:"+j,L("Edit","Modifier"))+btn("delete:"+j,"×")+'</div>').reverse().join("")+'</section>';
  }
  function review(){
-  return '<section class="card"><h2>'+L("Match review","Bilan du match")+'</h2>'+form.teams.map((tm,i)=>'<p><b>'+esc(tm.label)+'</b> · '+players(tm).length+' '+L("players","joueurs")+' · '+tm.shots+' '+L("shots on target","tirs cadrés")+'</p>').join("")+
+  return '<section class="card"><h2>'+L("Match review","Bilan du match")+'</h2>'+form.teams.map((tm,i)=>'<p><b>'+esc(tm.label)+'</b> · '+(untracked(form,i)?"N/A":players(tm).length+' '+L("players","joueurs"))+' · '+tm.shots+' '+L("shots on target","tirs cadrés")+'</p>').join("")+
    (form.friendly?'':'<h3>'+t("motm")+'</h3><div class="jchoices">'+form.teams.flatMap((tm,i)=>players(tm).filter(n=>!isNA(n)).map(n=>btn("star:"+i+":"+tm.roster.findIndex(p=>p.n===n),portrait(n)+esc(fullName(n))+'<small>'+esc(tm.label)+' · '+form.events.filter(e=>e.s===n&&!e.og).length+' '+t("gs")+' · '+form.events.filter(e=>e.a===n).length+' '+t("as_")+'</small>',form.motm===n?"chosen":""))).join("")+btn("clear",L("No award","Sans attribution"),!form.motm?"chosen":"")+'</div>')+
    '<label>'+L("Match notes","Notes du match")+'<textarea maxlength="3000" data-jfield="notes">'+esc(form.notes)+'</textarea></label>'+
    (room.live&&!form.ended?"":btn("finish",practice?L("Finish practice","Terminer la simulation"):room.editing?L("Save corrections","Enregistrer les corrections"):L("Publish final score","Publier le résultat"),"primary full"))+'</section>';
@@ -222,7 +226,7 @@ const J27=(()=>{
   const e=form.events[index]||{sec:time,m:time==null?"":Math.floor(time/60)+1,s:"",a:"",og:0,kind:""};
   const d=document.createElement("dialog");d.className="j27 jdialog";dialog=d;
   d.innerHTML='<form><h2>'+esc(form.teams[i].label)+'</h2>'+input("m","number",e.m??"",L("Minute","Minute"),'min="0" max="1440"')+
-   pick("s",includeUnknown(players(form.teams[i])),e.s,L("Scorer","Buteur"),L("Choose…","Choisir…"))+
+   pick("s",includeUnknown(players(form.teams[i])),e.s||(untracked(form,i)?"N/A":""),L("Scorer","Buteur"),L("Choose…","Choisir…"))+
    pick("a",includeUnknown(players(form.teams[i])),e.a,L("Assist","Passe décisive"),L("Unassisted","Sans passe"))+
    pick("kind",Object.keys(kinds).map(k=>[k,kind(k)]),e.kind||"",L("Goal type · optional","Type de but · facultatif"),L("Not recorded","Non noté"))+
    '<label><input type="checkbox" '+(e.og?'checked':'')+'> '+L("Own goal by this team","But contre son camp de cette équipe")+'</label><p role="alert"></p><div class="jrow">'+btn("cancel",L("Cancel","Annuler"))+'<button class="jbtn primary">'+L("Save goal","Valider le but")+'</button></div></form>';
@@ -250,7 +254,7 @@ const J27=(()=>{
  const exact=x=>new Date(x).toLocaleTimeString("en-GB",{timeZone:"America/Toronto",hour12:false});
  const optional={dribbles:["Successful dribbles","Dribbles réussis"],tackles:["Successful tackles","Tacles réussis"],attempts:["Pass attempts","Passes tentées"],completed:["Completed passes","Passes réussies"]};
  function individual(){
-  return '<p class="hint">'+L("Optional. Leave unknown stats blank. Zero means a stat was tracked.","Facultatif. Laisse les données inconnues vides. Zéro signifie que la statistique a été suivie.")+'</p><div class="jsides">'+form.teams.map((tm,i)=>'<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3>'+tm.roster.map((p,j)=>p.status==='bench'?'':'<div class="jline">'+portrait(p.n)+'<span>'+esc(fullName(p.n))+'<small>'+L("Dribbles / Tackles / Passes","Dribbles / Tacles / Passes")+'</small><b>'+(p.dribbles??"—")+' / '+(p.tackles??"—")+' / '+(p.attempts?pct(p.completed,p.attempts)+"%":"—")+'</b></span>'+btn("player:"+i+":"+j,L("Enter","Saisir"))+'</div>').join("")+'</section>').join("")+'</div>';
+  return '<p class="hint">'+L("Optional. Leave unknown stats blank. Zero means a stat was tracked.","Facultatif. Laisse les données inconnues vides. Zéro signifie que la statistique a été suivie.")+'</p><div class="jsides">'+form.teams.map((tm,i)=>'<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3>'+tm.roster.map((p,j)=>p.status==='bench'||untracked(form,i)?'':'<div class="jline">'+portrait(p.n)+'<span>'+esc(fullName(p.n))+'<small>'+L("Dribbles / Tackles / Passes","Dribbles / Tacles / Passes")+'</small><b>'+(p.dribbles??"—")+' / '+(p.tackles??"—")+' / '+(p.attempts?pct(p.completed,p.attempts)+"%":"—")+'</b></span>'+btn("player:"+i+":"+j,L("Enter","Saisir"))+'</div>').join("")+'</section>').join("")+'</div>';
  }
  function arrival(i){
   const tm=form.teams[i],d=document.createElement("dialog");dialog=d;d.className="j27 jdialog";
@@ -346,6 +350,12 @@ const J27=(()=>{
   const el=e.target.closest("[data-jdo]");if(!el||busy)return;
   const [a,x,y]=el.dataset.jdo.split(":"),i=Number(x),j=Number(y);
   const b=clone(form),tm=b.teams[i];
+  if(a==="identify"||a==="anonymous"){
+   const side=b.teams[1];
+   if(room)return;
+   side.roster=a==="anonymous"?[{n:"N/A",status:"start"}]:[];
+   return save(b);
+  }
   if(a==="join"){panel="score";return send("read",null,x)}
   if(a==="archive"){legacy=true;form=null;render();return}
   if(a==="live"||a==="manual"){mode=a;draw();return}
@@ -400,7 +410,11 @@ const J27=(()=>{
   else if(k==="shots"){
    if(!v||!Number.isInteger(+v)||+v<normal(b,i)||+v>999){draw();return msg(L("Shots must cover all non-own goals.","Les tirs doivent couvrir tous les buts hors CSC."))}
    tm.shots=+v;
-  }else if(k==="type"){b.type=v;b.teams.forEach((t,i)=>{const id=TYPES[v].teams[i];t.label=tn(id);t.color=defaultColor(id,i)})}
+  }else if(k==="type"){b.type=v;b.teams.forEach((t,i)=>{const id=TYPES[v].teams[i];t.label=tn(id);t.color=defaultColor(id,i)});
+   const side=b.teams[1];
+   if(v==="vs"&&!side.roster.length)side.roster=[{n:"N/A",status:"start"}];
+   if(v!=="vs"&&untracked(form,1))side.roster=[];
+  }
   else if(k==="friendly")b.friendly=v==="1";
   else if(k==="minutes")b.duration=+v*60;
   else if(tm)tm[k]=v;else b[k]=v;
