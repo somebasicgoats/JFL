@@ -124,18 +124,46 @@ function playerHonours(key){
   });
   for(const [id,a] of Object.entries(leagueSettings)){
     if(!id.startsWith("honour:")||!(nk(a.player||"")===key||a.squad?.some(n=>nk(n)===key)))continue;
-    awards.push({kind:"season",date:seasonBy(a.season)?.end||"",label:awardName(a.category)+(a.side?" · "+a.side:""),period:seasonLabel(a.season)});
+    awards.push({kind:"season",category:a.category,date:seasonBy(a.season)?.end||"",label:awardName(a.category)+(a.side?" · "+a.side:""),period:seasonLabel(a.season)});
   }
   return awards.sort((a,b)=>b.date.localeCompare(a.date)||a.kind.localeCompare(b.kind));
 }
+function seasonEmblem(category){
+  // Each glyph is drawn on the same 48-unit medal face.
+  const marks={
+    player:["#ffdb74","M13 10h22v9c0 16-22 16-22 0z M13 13H7q0 11 9 11 M35 13h6q0 11-9 11 M24 31v6m-8 2h16 M24 14l1.6 3.3 3.7.5-2.7 2.6.7 3.6-3.3-1.7-3.3 1.7.7-3.6-2.7-2.6 3.7-.5z"],
+    goalkeeper:["#68dbff","M15 38v-5L7 22q-1-5 4-4l6 5-2-11q0-5 5-3l2 10V8q2-5 5 0v11l2-10q4-3 5 2l-2 11 3-7q4-2 5 2l-3 12-5 5v6H15z M15 34h17 M21 25l4 4 6-6"],
+    defender:["#92baff","M24 6q7 5 16 6-1 21-16 30Q9 33 8 12q9-1 16-6z M16 23l6 6 11-12"],
+    prospect:["#83efc4","M30 6l3.5 7 8 1-6 5.6 1.5 8-7-3.8-7 3.8 1.5-8-6-5.6 8-1z M8 31l9-9M10 40l10-10M20 39l8-8"],
+    scorer:["#ffd273","M12 9h12l1 11 10 6q7 1 6 8H7v-8l4-7z M11 19l10 6 6-4 M20 34v4h-5v-4m21 0v4h-5v-4 M7 30h32 M24 25l4-3m0 5 4-3"],
+    playmaker:["#82e6fc","M14 33a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M19 33h4m5 0h4m5-1q6-4 2-10 M35 18Q24 8 9 16m8-9-8 9 11 3 M30 25l6 6m0-6-6 6"],
+    fairplay:["#93eca5","M24 39C20 35 6 26 6 17 6 6 19 5 24 14 29 5 42 6 42 17c0 9-14 18-18 22z M16 22l6 6 10-11"],
+    performance:["#ffad6b","M6 31v6m6-15v15m24-15v15m6-6v6 M29 5 14 25h9l-4 17 15-22h-9z"],
+    match:["#d6abff","M5 12h38v24H5z M24 12v24 M30 24a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M5 18h6v12H5m38-12h-6v12h6"],
+    goal:["#ff9981","M41 19a12 12 0 1 1-24 0 12 12 0 1 1 24 0 M29 14l5 4-2 6h-6l-2-6z M29 14V7m5 11 6-3m-8 9 4 5m-10-5-4 5m2-11-6-3 M6 30l7-7M7 40l10-10m0 10 6-6"],
+    xi:["#ffda85","M18 8q6 8 12 0l11 5-4 10-5-2v19H16V21l-5 2-4-10z M20 21l5 11m0-11-5 11m9-11v11"],
+    impact:["#b9ee78","M7 16h32l-8-8m8 8-8 8 M41 32H9l8-8m-8 8 8 8"]
+  };
+  const [ink,path]=Object.hasOwn(marks,category)?marks[category]:marks.player;
+  return `<svg class="season-emblem" viewBox="0 0 72 80" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M19 49 10 76l14-6 8 8 6-23M53 49l9 27-14-6-8 8-6-23" fill="${ink}" fill-opacity=".24" stroke="${ink}"/>
+    <path d="M36 2 57 10 69 30 65 50 48 65H24L7 50 3 30 15 10Z" fill="#13161e" stroke="${ink}" stroke-width="2"/>
+    <circle cx="36" cy="35" r="28" fill="${ink}" fill-opacity=".09" stroke="${ink}" stroke-opacity=".5"/>
+    <path transform="translate(12 11)" d="${path}" stroke="${ink}" stroke-width="2.25"/>
+  </svg>`;
+}
 function honoursWall(key){
   const awards=playerHonours(key);
-  const icons={season:"trophy",month:"crown",week:"star"};
+  const icons={month:"crown",week:"star"};
+  const medals=awards.filter(a=>a.kind==="season").map(a=>
+    `<article class="season-prize">${seasonEmblem(a.category)}<div><small>JFL Awards · ${esc(a.period)}</small><strong>${esc(a.label)}</strong></div></article>`
+  ).join("");
   const dates=new Intl.DateTimeFormat(loc(),{year:"numeric",month:"short",day:"numeric",timeZone:"UTC"});
-  const rows=awards.map(a=>['<span class="prize-'+a.kind+'">'+ic(icons[a.kind],19)+esc(a.label)+'</span>',
+  const rows=awards.filter(a=>a.kind!=="season").map(a=>['<span class="prize-'+a.kind+'">'+ic(icons[a.kind],19)+esc(a.label)+'</span>',
     esc(a.start&&dates.formatRange?dates.formatRange(new Date(a.start),new Date(a.date)):a.period)]);
-  return '<section class="card honours-wall"><h2>'+t("stats")+' · '+rows.length+'</h2>'+
-    metricTable([phrase("Award","Prix"),phrase("Period","Période")],rows)+'</section>';
+  return '<section class="card honours-wall"><h2>'+t("stats")+' · '+awards.length+'</h2>'+
+    (medals?'<div class="season-prizes">'+medals+'</div>':'')+
+    (rows.length||!medals?metricTable([phrase("Award","Prix"),phrase("Period","Période")],rows):'')+'</section>';
 }
 function cardStudio(name,mode){
   const keys=isKeeperCard(name,mode)?keeperKeys:["pac","sho","pas","dri","def","phy"];
