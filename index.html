@@ -2013,13 +2013,29 @@ function recordHeader(){
   {id:"interlevel-sec5",name:phrase("Interlevel + Sec 5 scrimmage","Interniveaux + matchs internes de sec. 5")}];
  return seasonSelect("record-season",recordMatchScope||seasonFilter,true,scopes)+periodControls(recordPeriod,"record")+segments("record-sort",recordOrder,[["best",phrase("Best first","Records en premier")],["new",phrase("Newest first","Plus récents")],["old",phrase("Oldest first","Plus anciens")]])}
 function performanceRecords(){
- const games=recordGames(),rows=games.flatMap(g=>g.teams.flatMap(team=>team.players.filter(p=>!isNA(p.n)).map(p=>({p,g}))));
+ const games=recordGames(),rows=games.flatMap(g=>g.teams.flatMap((tm,i)=>{
+  const b=score(g,1-i);
+  return tm.players.filter(p=>p.n&&!isNA(p.n)).map(p=>({p,g,rating:lineRating({g,p,tm,b})}));
+ }));
+ const rated=rows.filter(r=>Number.isFinite(r.rating));
+ function formRecords(high){
+  const title=high?phrase("Highest form scores","Meilleures notes de forme"):phrase("Lowest form scores","Plus faibles notes de forme");
+  const ranked=rated.slice().sort((a,b)=>high?b.rating-a.rating:a.rating-b.rating);
+  const cutoff=ranked[9]?.rating;
+  const leaders=ranked.filter((r,i)=>i<10||r.rating===cutoff);
+  const ranks=new Map();
+  leaders.forEach((r,i)=>{if(!ranks.has(r.rating))ranks.set(r.rating,i+1)});
+  if(recordOrder!=="best")leaders.sort((a,b)=>recordOrder==="old"?a.g.date.localeCompare(b.g.date):b.g.date.localeCompare(a.g.date));
+  const list=leaders.map(({g,p,rating})=>'<li><span><small class="pair-rank">#'+ranks.get(rating)+'</small> '+playerLink(p.n)+'<br><small>'+matchLink(g)+'</small></span>'+scoreTag(rating)+'</li>').join("");
+  return '<details class="record"><summary>'+title+' '+(ranked.length?scoreTag(ranked[0].rating):"")+'</summary>'+
+   (list?'<p class="hint">'+phrase("Up to 10 performances plus ties. Ratings are out of 10.","Jusqu’à 10 performances et les ex æquo. Notes sur 10.")+'</p><ul>'+list+'</ul>':t("none"))+'</details>';
+ }
  function group(label,value){
   const all=rows.map(r=>({...r,v:value(r.p)})).filter(r=>r.v>0);
   if(recordOrder==="best")all.sort((a,b)=>b.v-a.v||b.g.date.localeCompare(a.g.date));
   return '<details class="record"><summary>'+label+'</summary><ul>'+(all.map(r=>'<li><span>'+playerLink(r.p.n)+' · '+matchLink(r.g,fd(r.g.date))+'</span><b>'+r.v+'</b></li>').join("")||'<li>'+t("none")+'</li>')+'</ul></details>';
  }
- return '<section class="card"><h2>'+phrase("Best single-game performances","Meilleures performances en un match")+'</h2>'+group(t("ga"),p=>(+p.g||0)+(+p.a||0))+group(t("goals"),p=>+p.g)+group(t("assists"),p=>+p.a)+group(phrase("Hat tricks","Tours du chapeau"),p=>p.g>=3?+p.g:0)+'</section>';
+ return '<section class="card"><h2>'+phrase("Single-game performances","Performances en un match")+'</h2>'+formRecords(true)+formRecords(false)+group(t("ga"),p=>(+p.g||0)+(+p.a||0))+group(t("goals"),p=>+p.g)+group(t("assists"),p=>+p.a)+group(phrase("Hat tricks","Tours du chapeau"),p=>p.g>=3?+p.g:0)+'</section>';
 }
 let playerSort="last",teamDraft={A:"",B:""};
 function namePart(n,k){const p=S.pinfo[nk(n)]||{};return p[k]||(k==="last"?lastOf(n):n)}
