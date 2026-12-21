@@ -88,7 +88,18 @@ a.pl{color:var(--tx);cursor:pointer;text-decoration:underline dotted var(--ac2)}
 .prow.hd{font-size:11px;color:var(--mut);text-align:center}.prow.hd span:first-child{text-align:left}
 .prow input:not([type=checkbox]):not([type=radio]),.prow select{width:100%;min-width:0}.prow input[type=number]{text-align:center;padding:8px 2px}
 .pcell{display:block;min-width:0}
-.ev{display:grid;grid-template-columns:54px 1fr 1fr auto auto;gap:4px;margin-bottom:4px;align-items:center}
+#evs{container-type:inline-size;min-width:0}
+#evs .ev{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 12px;padding:10px;border:1px solid var(--bd);border-radius:14px;background:var(--card)}
+#evs .goal-tools{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+#evs .goal-tools .em{width:66px;min-height:44px;font-size:16px;text-align:center;padding:4px}
+#evs .goal-tools label{display:flex;align-items:center;gap:6px;font-size:14px;min-height:44px;margin:0;line-height:1.2}
+#evs .eo{width:19px;height:19px;flex:none;margin:0}
+#evs .xe{margin-left:auto;justify-content:center;min-width:44px;min-height:44px}
+#evs .goal-person{min-width:0;position:relative}
+#evs .goal-person>span{display:block;font-size:13px;color:var(--mut);font-weight:700}
+#evs .jpopen{gap:9px;padding:8px 10px;overflow-wrap:break-word;word-break:normal}
+#evs .jpopen>span:not(.jpface):not(:last-child){min-width:0;flex:1;white-space:normal;overflow-wrap:break-word;word-break:normal}
+@container (min-width:560px){#evs .ev{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .ev input:not([type=checkbox]),.ev select{width:100%;min-width:0}
 .tb{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}.tb button{display:inline-grid;place-items:center;min-width:34px;height:32px;border:1px solid var(--bd);border-radius:8px;background:var(--card);cursor:pointer}
 .ed{min-height:130px;border:1px solid var(--bd);border-radius:10px;padding:10px;background:#0d0b06;outline:none}
@@ -1767,7 +1778,12 @@ function acctView(){if(ME)return '<div class="card"><h2>'+ic("user",18)+' '+play
 function pnSel(v){var all=names(),cur=v||"",has=cur&&all.some(function(x){return nk(x)===nk(cur)}),list=all.slice();if(cur&&!has&&!isNA(cur))list.push(cur);list.sort(function(a,b){return a.localeCompare(b)});
  return '<span class="pcell"><select class="pn pnsel"><option value=""></option>'+list.map(function(n){return '<option'+(nk(n)===nk(cur)?' selected':'')+'>'+esc(n)+'</option>'}).join("")+'<option value="N/A"'+(isNA(cur)?' selected':'')+'>N/A</option><option value="__new">'+esc(t("newp"))+'</option></select></span>'}
 function prow(p,mt){p=p||{};return '<div class="prow">'+pnSel(p.n)+'<input type="number" min="0" class="pg" value="'+(p.g||"")+'" placeholder="'+t("gs")+'"><input type="number" min="0" class="pa" value="'+(p.a||"")+'" placeholder="'+t("as_")+'"><input type="number" min="0" class="po" value="'+(p.o||"")+'" placeholder="'+t("og")+'"><input type="checkbox" class="pc"'+(p.c?" checked":"")+'><label class="archive-award"><input aria-label="'+phrase("Player of the match","Joueur du match")+'" type="radio" name="motm" class="pm"'+(mt?" checked":"")+'><span aria-hidden="true">★</span></label></div>'}
-function erow(e){e=e||{};return '<div class="ev"><input type="number" min="0" class="em" placeholder="'+t("min")+'" value="'+(e.m==null?"":e.m)+'"><select class="es" data-init="'+esc(e.s||"")+'"></select><select class="ea" data-init="'+esc(e.a||"")+'"></select><label class="sub"><input type="checkbox" class="eo"'+(e.og?" checked":"")+'> '+t("og")+'</label><button type="button" class="del xe">'+ic("x",14)+'</button></div>'}
+function erow(e){
+ e=e||{};
+ const picker=(cls,key,value)=>'<div class="goal-person"><span>'+esc(t(key))+'</span><select class="'+cls+'" data-init="'+esc(value||"")+'"></select></div>';
+ return '<div class="ev"><div class="goal-tools"><input type="number" min="0" inputmode="numeric" class="em" aria-label="'+phrase("Minute","Minute")+'" placeholder="'+t("min")+'" value="'+(e.m==null?"":e.m)+'"><label class="sub"><input type="checkbox" class="eo"'+(e.og?" checked":"")+'> '+phrase("Own goal","Contre son camp")+'</label><button type="button" class="del xe" aria-label="'+phrase("Remove goal","Retirer le but")+'">'+ic("x",18)+'</button></div>'+
+  picker("es","scorer",e.s)+picker("ea","assist",e.a)+'</div>';
+}
 function refreshEv(){var m={};document.querySelectorAll(".pn").forEach(function(i){var v=i.value.trim();if(v&&v!=="__new")m[nk(v)]=v});
  document.querySelectorAll("#evs select").forEach(function(s){var cur=s.getAttribute("data-init");if(cur!==null)s.removeAttribute("data-init");else cur=s.value;var l=Object.keys(m).map(function(k){return m[k]}).sort();if(cur&&!m[nk(cur)])l.push(cur);
   s.innerHTML='<option value="">'+(s.classList.contains("es")?esc(t("scorer")):esc(t("assist")))+'</option>'+l.map(function(n){return '<option'+(nk(n)===nk(cur)?" selected":"")+'>'+esc(n)+'</option>'}).join("")});J27.enhance(document)}
