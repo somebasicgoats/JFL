@@ -206,7 +206,7 @@ function matchSpotlight(){
     <footer>${matchLink(g,phrase("Match report","Fiche du match"),"report-link").replace("</a>",leagueArrow+"</a>")}${shareControl(g)}</footer>`;
 }
 function ranksPanel(){
-  const keys=[["g",t("goals")],["a",t("assists")],["ga",phrase("G + A","B + PD")],["c",phrase("Clean sheets","Blanchissages")],["m",phrase("MOTM","HDM")]];
+  const keys=[["g",t("goals")],["a",t("assists")],["ga",phrase("G/A","G/A")],["c",phrase("Clean sheets","Blanchissages")],["m",phrase("MOTM","HDM")]];
   const rows=topN(apps().filter(e=>inSeason(e.d,featuredSeason()?.id)),leaderMetric,5,false);
   const list=rows.map(r=>{
     const rank=rows.findIndex(other=>other[leaderMetric]===r[leaderMetric])+1;

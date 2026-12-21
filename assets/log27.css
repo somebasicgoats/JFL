@@ -175,27 +175,6 @@ dialog.jpdialog[open]{display:flex;flex-direction:column;width:min(460px,95vw);h
 }
 @container (max-width:285px){.rec-summary{flex-direction:column}.rec-breakdown{width:100%}}
 
-/* Season box scores */
-.player-boxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px;margin-bottom:16px;font-variant-numeric:tabular-nums}
-.box-career,.player-boxes .box-season:last-child:nth-child(even){grid-column:1/-1}
-.box-career{display:flex;align-items:center;gap:10px;border:1px solid var(--bd);border-radius:14px;padding:14px;background:linear-gradient(110deg,color-mix(in srgb,var(--ac) 10%,var(--card)),var(--card))}
-.box-career strong{flex:1;font-size:14px}
-.box-career div{flex:1;text-align:center;display:grid;border-left:1px solid var(--bd)}
-.box-career b{font-size:26px;letter-spacing:-1px;color:var(--ac)}
-.box-career span,.box-head span{font-size:12px;color:var(--mut);font-weight:650}
-#view .box-season{margin:0;padding:0;min-width:0;overflow:hidden}
-.box-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:color-mix(in srgb,var(--tx) 5%,var(--card))}
-#view .box-head h2{margin:0;border:0;padding:0;font-size:20px}
-#view .box-season table{width:100%;min-width:0;border-collapse:collapse}
-#view .box-season :is(td,th){font-size:14px;padding:6px 4px;text-align:center;cursor:default;border-bottom:1px solid var(--bd)}
-#view .box-season th:first-child{text-align:left;padding-left:12px;white-space:normal}
-#view .box-season thead th{font-size:11px;letter-spacing:0;padding-block:10px}
-#view .box-season th button{border:0;padding:0;background:none;display:flex;align-items:center;min-height:38px;gap:4px;font:600 13px Inter,system-ui;color:var(--tx);cursor:pointer}
-.box-season th svg{width:14px;color:var(--ac)}
-#view .box-season tfoot :is(td,th){border:0;font-weight:800;color:var(--ac);background:color-mix(in srgb,var(--ac) 6%,var(--card))}
-.box-season .record-panel{padding:0 12px}
-.box-season .record-panel[open]{padding-bottom:14px}
-.box-season .record-panel>summary{color:var(--ac);cursor:pointer;line-height:46px;font-weight:700}
 #desk27 .award-select select,#desk27 textarea{font-size:16px;min-height:48px}
 #review-status{color:var(--ac);font-weight:650;overflow-wrap:anywhere}
 #review-status:not(:empty){padding:10px 0}
@@ -206,16 +185,33 @@ dialog.jpdialog[open]{display:flex;flex-direction:column;width:min(460px,95vw);h
 .archive-award input:checked+span{color:var(--ac);text-shadow:0 0 8px var(--ac)}
 .archive-award input:focus-visible+span{outline:2px solid var(--ac)}
 .archive-award input:disabled+span{opacity:.3}
-@media(max-width:960px){.player-boxes{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){
- .box-career{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px}
- .box-career strong{grid-column:1/-1}
- .box-career div:first-of-type{border-left:0}
- .box-career b{font-size:23px}
- #view .box-season :is(td,th){font-size:13px;padding:4px 2px}
- #view .box-season thead th{font-size:10px}
- #view .box-season th button{font-size:12px;min-height:42px}
- #view .box-season th:first-child{padding-left:8px}
  .prow{grid-template-columns:minmax(0,1fr) repeat(3,32px) 22px 42px;gap:2px}
  .prow .pcell{min-width:0;overflow:hidden}
+}
+.season-sheet .season-line{grid-template-columns:minmax(220px,2.6fr) repeat(5,minmax(0,1fr))}
+.season-sheet .season-label{flex-wrap:wrap;font-weight:700}
+.season-sheet .season-label small{font-size:11px;color:var(--mut)}
+.season-sheet .season-line [data-label="G/A"]{font-weight:800;color:var(--ac)}
+.season-sheet .season-head [data-label]{color:var(--mut)}
+.season-unit{border-bottom:1px solid var(--bd)}
+.season-unit summary{cursor:pointer;list-style:none}
+.season-unit summary::-webkit-details-marker{display:none}
+.season-unit .season-block summary{border:0}
+.season-unit .season-block button{min-height:42px}
+.season-skills{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:0;padding:6px 13px 18px}
+.season-skills div{display:grid;align-content:end;gap:5px}
+.season-skills dt{color:var(--mut);font:550 12px/1.35 Inter,system-ui}
+.season-skills dd{margin:0;font:700 16px/1.2 Inter,system-ui;font-variant-numeric:tabular-nums}
+.season-skills i{display:block;height:5px;border-radius:8px;background:linear-gradient(to right,var(--ac) var(--fill),var(--bd) var(--fill))}
+.season-unit .record-panel{padding:0 12px}
+.season-unit .record-panel[open]{padding-bottom:12px}
+.season-unit .record-panel>summary{font-weight:700;color:var(--ac);line-height:44px}
+@media(max-width:900px){
+ .season-sheet .season-line{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .season-skills{padding:4px 3px 16px;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+ .season-skills div{grid-template-columns:1fr auto;align-items:end}
+ .season-skills i,.season-skills div:last-child{grid-column:1/-1}
+ .season-skills dd{font-size:14px}
+ .season-unit .record-panel{padding-inline:3px}
 }

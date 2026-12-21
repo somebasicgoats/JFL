@@ -191,7 +191,7 @@ function teamsPage(){
   const rows=selected.fixtures.filter(r=>clubScope==="all"||!!r.g.friendly===(clubScope==="friendly"));
   const s=clubTotals(rows);
   const stats=[[t("games"),rows.length],[phrase("W–D–L","V–N–D"),[s.w,s.d,s.l].join("–")],[t("goals"),s.gf],[phrase("Conceded","Buts encaissés"),s.ga],[phrase("Difference","Différence"),(s.gf>s.ga?"+":"")+(s.gf-s.ga)],[t("cleansheets"),s.cs],[phrase("Win rate","Victoires"),rows.length?Math.round(s.w*100/rows.length)+"%":"—"]];
-  const cols=[["g",t("goals")],["a",t("assists")],["contributions",phrase("G+A","B+PD")],["c",t("csa")],["m",phrase("MOTM","JDM")],["records",phrase("Records","Fiches")]];
+  const cols=[["g",t("goals")],["a",t("assists")],["contributions",phrase("G/A","G/A")],["c",t("csa")],["m",phrase("MOTM","JDM")],["records",phrase("Records","Fiches")]];
   const roster=[...s.players.values()].sort((a,b)=>clubOrder*(a[clubSort]-b[clubSort])||b.g-a.g||a.name.localeCompare(b.name,loc()));
   return `<div class="club-page"><div class="club-tools"><a href="${clubURL()}">‹ ${t("teams")}</a>
     ${segments("club-category",clubScope,["all","competitive","friendly"].map(k=>[k,k==="all"?phrase("All","Tous"):scopeName(k)]))}</div>

@@ -19,32 +19,59 @@ function splitSeasonRows(rows){
   }
   return [...buckets.values()].sort((a,b)=>b.start.localeCompare(a.start));
 }
-function seasonBox(name,b,scope){
- const rows=b[scope];
- if(!rows.length)return "";
- const tracked=x=>x.g.date>="2027-01-01"&&x.g.match_log;
- const modern=rows.some(tracked);
- const headers=[...(modern?[phrase("GP","MJ")]:[]),t("gs"),t("as_"),phrase("G+A","B+PD"),t("csa"),phrase("MOTM","JDM")];
- function line(data,type,label){
-  if(!data.length)return "";
-  const r=totals(data);
-  const cells=[...(modern?[data.filter(tracked).length||"—"]:[]),r.g,r.a,r.g+r.a,r.c,scope==="friendly"?"—":r.m];
-  return '<tr><th scope="row"><button type="button" data-log-season="'+esc(b.id)+'" data-log-scope="'+scope+'" data-log-type="'+type+'">'+label+' '+leagueArrow+'</button></th>'+cells.map(x=>'<td>'+x+'</td>').join("")+'</tr>';
+function seasonLine(label,data,friendly=false){
+ const s=totals(data||[]);
+ const headers=[t("gs"),t("as_"),"G/A",t("csa"),phrase("MOTM","JDM")];
+ const values=data?[s.g,s.a,s.g+s.a,s.c,friendly?"—":s.m]:headers;
+ return '<span class="season-label">'+label+'</span>'+values.map((v,i)=>'<span data-label="'+headers[i]+'">'+v+'</span>').join("");
+}
+function skillStrip(name,rows){
+ const fields=["dribbles","tackles","completed","attempts"];
+ const sums=new Map(),leaders={};
+ for(const {g} of rows){
+  if(!g.match_log)continue;
+  for(const team of g.teams)for(const p of team.players||[]){
+   if(isNA(p.n))continue;
+   const key=nk(p.n),stat=sums.get(key)||{};
+   for(const k of fields)if(Number.isFinite(p[k])){
+    stat[k]=(stat[k]||0)+p[k];
+    leaders[k]=Math.max(leaders[k]||0,stat[k]);
+   }
+   sums.set(key,stat);
+  }
  }
- const title=esc(seasonLabel(b.id)),category=scopeName(scope);
- return '<section class="card box-season"><div class="box-head"><h2>'+title+'</h2><span>'+category+'</span></div>'+
-  '<table aria-label="'+title+' · '+category+'"><thead><tr><th>'+phrase("Format","Format")+'</th>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+
-  ["scrimmage","vs"].map(type=>line(rows.filter(x=>x.g.type===type),type,shortCompetition(type))).join("")+
-  '</tbody><tfoot>'+line(rows,"all",phrase("Total","Total"))+'</tfoot></table>'+
-  (modern?J27.profile(name,rows):"")+'</section>';
+ const s=sums.get(nk(name))||{};
+ const accuracy=s.attempts>0&&s.completed!=null?Math.round(1000*s.completed/s.attempts)/10:null;
+ const items=[[phrase("Dribbles won","Dribbles réussis"),s.dribbles,leaders.dribbles],
+ [phrase("Tackles won","Tacles réussis"),s.tackles,leaders.tackles],
+ [phrase("Passes completed","Passes réussies"),s.completed,leaders.completed],
+ [phrase("Passes attempted","Passes tentées"),s.attempts,leaders.attempts],
+ [phrase("Pass accuracy","Précision des passes"),accuracy,100,true]];
+ return '<dl class="season-skills">'+items.map(([label,value,max,rate])=>{
+  const width=value!=null&&max?Math.min(100,100*value/max):0;
+  return '<div><dt>'+label+'</dt><dd>'+(value==null?'—':value+(rate?'%':''))+'</dd><i aria-hidden="true" style="--fill:'+width+'%"></i></div>';
+ }).join("")+'</dl>';
+}
+function seasonBlock(name,id,scope,data){
+ if(!data.length)return "";
+ const friendly=scope==="friendly",title=esc(seasonLabel(id))+" · "+scopeName(scope);
+ const log=(type,label)=>'<button type="button" data-log-season="'+esc(id)+'" data-log-type="'+type+'" data-log-scope="'+scope+'">'+label+'</button>';
+ const split=["scrimmage","vs"].map(type=>{
+  const part=data.filter(r=>r.g.type===type);
+  return part.length?'<div class="season-detail season-line">'+seasonLine(log(type,shortCompetition(type)),part,friendly)+'</div>':"";
+ }).join("");
+ const tracked=data.filter(x=>x.g.date>="2027-01-01"&&x.g.match_log);
+ const gp=tracked.length?'<small>'+tracked.length+' '+phrase("GP","MJ")+'</small>':"";
+ return '<article class="season-unit"><details class="season-block '+scope+'"><summary class="season-line">'+seasonLine(title+gp,data,friendly)+'</summary>'+split+
+ log("all",phrase("View games","Voir les matchs"))+'</details>'+skillStrip(name,data)+J27.profile(name,tracked)+'</article>';
 }
 function profileOverview(name,rows){
- const groups=splitSeasonRows(rows);
- const blocks=groups.map(b=>["competitive","friendly"].map(s=>seasonBox(name,b,s)).join("")).join("");
- const career=totals(rows.filter(r=>!r.g.friendly));
- const summary=rows.some(r=>!r.g.friendly)?'<div class="box-career"><strong>'+phrase("Career · Competitive","Carrière · Compétition")+'</strong>'+
- [[t("goals"),career.g],[t("assists"),career.a],[phrase("G+A","B+PD"),career.g+career.a],[t("motm"),career.m]].map(([label,n])=>'<div><b>'+n+'</b><span>'+esc(label)+'</span></div>').join("")+'</div>':"";
- return '<div class="player-boxes">'+summary+(blocks||'<div class="card">'+t("nostat")+'</div>')+'</div>'+formPanel(name);
+ const career=rows.filter(r=>!r.g.friendly);
+ const blocks=splitSeasonRows(rows).map(group=>["competitive","friendly"].map(scope=>seasonBlock(name,group.id,scope,group[scope])).join("")).join("");
+ return formPanel(name)+'<section class="card season-sheet"><h2>'+phrase("Season stats","Statistiques par saison")+'</h2>'+
+ '<div class="season-line season-head">'+seasonLine(phrase("Season · Category","Saison · Catégorie"))+'</div>'+(blocks||t("nostat"))+
+ (career.length?'<div class="season-line season-career">'+seasonLine(phrase("Career · Competitive","Carrière · Compétition"),career)+'</div>':"")+
+ '<p class="hint">'+phrase("Tap a season for the breakdown. Bars compare totals with category leaders that season. Accuracy is a percentage. — means unrecorded.","Touche une saison pour le détail. Les barres comparent les totaux aux meilleurs de la catégorie pour cette saison. La précision est un pourcentage. — indique une donnée non notée.")+'</p></section>';
 }
 function logRows(rows,season,scope,type){
   return rows.filter(r=>inSeason(r.g.date,season)&&(scope==="all"||!!r.g.friendly===(scope==="friendly"))&&(type==="all"||r.g.type===type));

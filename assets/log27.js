@@ -119,7 +119,7 @@ const J27=(()=>{
   const panel=({id,scope,rows},index)=>{
    const complete=rows.filter(x=>x.g.match_log),r={};
    for(const x of complete)add(r,{...extra(x.g,x.g.teams.indexOf(x.tm),x.p),w:+(x.a>x.b)});
-   const history='<button class="btn ghost rec-history" type="button" data-log-season="'+esc(id)+'" data-log-scope="'+scope+'" data-log-type="all">'+L("View game log","Voir les matchs")+' '+leagueArrow+'</button>';
+   const history='<button class="btn ghost rec-history" type="button" data-log-season="'+esc(id)+'" data-log-scope="'+scope+'" data-log-type="all">'+L("View game log","Voir les matchs")+'</button>';
    const open='<div data-record-set="'+index+'" '+(selected===index?'':'hidden')+'>';
    if(!complete.length)return open+'<p class="hint">'+L("No complete match sheets for this period. Earlier results are available in the game log.","Aucune feuille complète pour cette période. Les résultats restent disponibles dans l’historique.")+'</p>'+history+'</div>';
    const draws=complete.filter(x=>x.a===x.b).length;
@@ -139,7 +139,6 @@ const J27=(()=>{
     <div class="rec-groups">
      ${metrics(L("Appearances","Participation"),["starts","subs","caps","capWins"])}
      ${r.gk?metrics(L("Goalkeeping","Gardien"),["gk","faced","saved","saveRate"]):""}
-     ${metrics(L("Passing & duels","Passes et duels"),["dribbles","tackles","attempts","completed","accuracy"])}
      ${!r.gk?metrics(L("Goalkeeping","Gardien"),["gk","faced","saved","saveRate"],true):""}
      ${metrics(L("Goals by type","Buts par type"),Object.keys(kinds),!Object.keys(kinds).some(k=>r[k]>0))}
     </div><div class="rec-end">${hint()}${history}</div></div>`;
