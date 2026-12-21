@@ -232,13 +232,21 @@ const J27=(()=>{
  const players=tm=>tm.roster.filter(p=>p.status!=="bench").map(p=>p.n);
  const msg=x=>{if($("jnotice"))$("jnotice").textContent=x;else toast(x)};
  const newForm=()=>({type:"scrimmage",friendly:false,notes:"",date:date(Date.now()),time:"12:00",motm:"",teams:TYPES.scrimmage.teams.map((n,i)=>({label:tn(n),color:defaultColor(n,i),captain:"",keeper:"",shots:0,roster:[]})),events:[]});
- const untracked=(b,i)=>b.type==="vs"&&i===1&&b.teams[i].roster.length===1&&isNA(b.teams[i].roster[0].n)&&!b.teams[i].captain&&!b.teams[i].keeper;
+ let enterOpponents=false;
+ const untracked=(b,i)=>{
+  if(b.type!=="vs"||i!==1)return false;
+  const {roster,captain,keeper}=b.teams[i];
+  return (!roster.length||(roster.length===1&&isNA(roster[0].n)))&&(!captain||isNA(captain))&&(!keeper||isNA(keeper));
+ };
+ function clearUnusedOpponent(b){
+  if(untracked(b,1)&&!b.events.some(e=>Number(e.t)===1))b.teams[1].roster=[];
+ }
  const archivedSide=(b,tm)=>room?.editing&&b.type==="vs"&&tm.captain===""&&!!tm.keeper;
  function check(b){
   for(const tm of b.teams){
    if(tm.label.trim()&&untracked(b,b.teams.indexOf(tm)))continue;
    const ns=players(tm);
-   if(!tm.label.trim()||(!archivedSide(b,tm)&&!isNA(tm.captain)&&!ns.includes(tm.captain))||(!isNA(tm.keeper)&&!ns.includes(tm.keeper))||!tm.roster.some(p=>p.status==="start"))return L("Each team needs a name, captain, goalkeeper and starters.","Choisis un nom, un capitaine, un gardien et des titulaires par équipe.");
+   if(!tm.label.trim()||(!archivedSide(b,tm)&&!isNA(tm.captain)&&!ns.includes(tm.captain))||(!isNA(tm.keeper)&&!ns.includes(tm.keeper))||!tm.roster.some(p=>p.status==="start"))return L("Check the team name, captain, goalkeeper and starters for ","Vérifie le nom, le capitaine, le gardien et les titulaires de ")+(tm.label||TYPES[b.type].teams[b.teams.indexOf(tm)]);
   }
   if(b.motm&&!b.teams.flatMap(players).includes(b.motm))return L("Change the player of the match first.","Change d’abord le joueur du match.");
   for(const e of b.events){const a=players(b.teams[e.t]);if(!a.includes(e.s)||e.a&&!a.includes(e.a))return L("Correct the goal log first.","Corrige les buts de ce joueur avant de le retirer.")}
@@ -259,9 +267,9 @@ const J27=(()=>{
  function teamPanel(tm,i){
   const other=form.teams[1-i],taken=new Set(other.roster.map(p=>nk(p.n))),mine=new Set(tm.roster.map(p=>nk(p.n)));
   const choices=pool().filter(n=>!taken.has(nk(n)));
-  if(untracked(form,i))return '<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3><p>'+L("N/A · Opposing squad not recorded. Goals count for the team.","N/A · Effectif adverse non renseigné. Les buts comptent pour l’équipe.")+'</p>'+(room?"":btn("identify",L("Enter players","Saisir les joueurs")))+'</section>';
+  if(untracked(form,i)&&(room||!enterOpponents))return '<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><h3>'+esc(tm.label)+'</h3><p>'+L("Goals only. No players, captain or goalkeeper required. If they score, use + Goal.","Buts uniquement. Aucun joueur, capitaine ou gardien requis. Si cette équipe marque, touche + But.")+'</p>'+(room?"":btn("identify",L("Enter players","Saisir les joueurs")))+'</section>';
   return '<section class="card jteam" style="--side:'+safeColor(tm.color)+'"><div class="jrow">'+input("label:"+i,"text",tm.label,L("Team","Équipe")+' '+(i?"B":"A"),'maxlength="48"')+input("color:"+i,"color",tm.color,L("Colour","Couleur"))+'</div>'+
-  (form.type==="vs"&&i===1&&!tm.roster.length?btn("anonymous",L("Use N/A","Utiliser N/A"),"full"):"")+
+  (form.type==="vs"&&i===1&&!tm.roster.length?btn("anonymous",L("Goals only","Buts uniquement"),"full"):"")+
   (archivedSide(form,tm)?"":pick("captain:"+i,includeUnknown(choices),tm.captain,L("Captain","Capitaine"),L("Select captain","Choisir le capitaine")))+
   pick("keeper:"+i,includeUnknown(choices),tm.keeper,L("Goalkeeper","Gardien"),L("Select keeper","Choisir le gardien"))+
   '<div class="jline"><strong>'+L("Squad","Effectif")+' · '+tm.roster.length+'</strong><span>'+players(tm).length+' '+L("played","en jeu")+'</span></div>'+
@@ -281,7 +289,7 @@ const J27=(()=>{
   '<section class="card"><h2>'+L("Goals","Buts")+'</h2>'+form.events.map((e,j)=>'<div class="jline"><b>'+(e.sec!=null?elapsed(e.sec):'—')+'</b><span>'+esc(e.s)+(e.og?' · '+t("og"):'')+(e.kind?' · '+kind(e.kind):'')+(e.sec!=null?' · '+exact(Date.parse(room.started)+1000*e.sec):'')+(e.a?'<br>'+L("Assist","Passe")+' · '+esc(e.a):'')+'</span>'+btn("correct:"+j,L("Edit","Modifier"))+btn("delete:"+j,"×")+'</div>').reverse().join("")+'</section>';
  }
  function review(){
-  return '<section class="card"><h2>'+L("Match review","Bilan du match")+'</h2>'+form.teams.map((tm,i)=>'<p><b>'+esc(tm.label)+'</b> · '+(untracked(form,i)?"N/A":players(tm).length+' '+L("players","joueurs"))+' · '+tm.shots+' '+L("shots on target","tirs cadrés")+'</p>').join("")+
+  return '<section class="card"><h2>'+L("Match review","Bilan du match")+'</h2>'+form.teams.map((tm,i)=>'<p><b>'+esc(tm.label)+'</b> · '+(untracked(form,i)?L("Goals only","Buts uniquement"):players(tm).length+' '+L("players","joueurs"))+' · '+tm.shots+' '+L("shots on target","tirs cadrés")+'</p>').join("")+
    (form.friendly?'':'<h3>'+t("motm")+'</h3><div class="jchoices">'+form.teams.flatMap((tm,i)=>players(tm).filter(n=>!isNA(n)).map(n=>btn("star:"+i+":"+tm.roster.findIndex(p=>p.n===n),portrait(n)+esc(fullName(n))+'<small>'+esc(tm.label)+' · '+form.events.filter(e=>e.s===n&&!e.og).length+' '+t("gs")+' · '+form.events.filter(e=>e.a===n).length+' '+t("as_")+'</small>',form.motm===n?"chosen":""))).join("")+btn("clear",L("No award","Sans attribution"),!form.motm?"chosen":"")+'</div>')+
    '<label>'+L("Match notes","Notes du match")+'<textarea maxlength="3000" data-jfield="notes">'+esc(form.notes)+'</textarea></label>'+
    (room.live&&!form.ended?"":btn("finish",practice?L("Finish practice","Terminer la simulation"):room.editing?L("Save corrections","Enregistrer les corrections"):L("Publish final score","Publier le résultat"),"primary full"))+'</section>';
@@ -409,7 +417,7 @@ const J27=(()=>{
  }
  async function save(b){
   if(busy)return false;
-  if(room){const problem=check(b);if(problem){draw();msg(problem);return false}}
+  if(room){clearUnusedOpponent(b);const problem=check(b);if(problem){draw();msg(problem);return false}}
   if(!room||practice){form=b;if(room)room.body=b;draw();msg("");return true}
   snapshotPositions(b);return send("save",b);
  }
@@ -420,7 +428,9 @@ const J27=(()=>{
   if(a==="identify"||a==="anonymous"){
    const side=b.teams[1];
    if(room)return;
-   side.roster=a==="anonymous"?[{n:"N/A",status:"start"}]:[];
+   enterOpponents=a==="identify";
+   side.roster=[];
+   side.captain=side.keeper="";
    return save(b);
   }
   if(a==="join"){panel="score";return send("read",null,x)}
@@ -428,7 +438,7 @@ const J27=(()=>{
   if(a==="live"||a==="manual"){mode=a;draw();return}
   if(a==="panel"){panel=x;draw();$("desk27").scrollIntoView({block:"start"});return}
   if(a==="begin"){
-   snapshotPositions(b);
+   clearUnusedOpponent(b);snapshotPositions(b);
    const error=check(b);if(error)return msg(error);
    if(mode==="manual"){
     if(!b.date||b.date<"2026-01-01")return msg(L("Choose a date from January 1, 2026 onward.","Choisis une date à partir du 1er janvier 2026."));
@@ -480,7 +490,7 @@ const J27=(()=>{
    tm.shots=+v;
   }else if(k==="type"){b.type=v;b.teams.forEach((t,i)=>{const id=TYPES[v].teams[i];t.label=tn(id);t.color=defaultColor(id,i)});
    const side=b.teams[1];
-   if(v==="vs"&&!side.roster.length)side.roster=[{n:"N/A",status:"start"}];
+   enterOpponents=false;
    if(v!=="vs"&&untracked(form,1))side.roster=[];
   }
   else if(k==="friendly")b.friendly=v==="1";
@@ -505,7 +515,7 @@ const J27=(()=>{
   if(isAdmin&&(game&&!game.match_log||legacy&&!game)){
    legacy=false;bindGameEditor(v,game,()=>{S.edit=null;tab="games";render()});return;
   }
-  if(!form)form=newForm();
+  if(!form){enterOpponents=false;form=newForm()}
   v.innerHTML='<div class="j27"><h1>'+L("Match desk","Feuille de match")+'</h1><div id="jrooms" '+(room||practice?'hidden':'')+'></div><div id="jnotice" role="alert"></div><div id="desk27"></div></div>';
   const box=$("desk27");v.onclick=action;v.onchange=change;
   clearInterval(timer);let ticks=0,reading=false;
