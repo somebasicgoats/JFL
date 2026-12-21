@@ -109,15 +109,13 @@ const J27=(()=>{
  function value(r,k){const x=metric(r,k);return x==null?"—":x+((k.endsWith("Rate")||k==="accuracy")?"%":"")}
  function columns(wide){return (wide?Object.keys(labels):["played","winRate","saved","saveRate"]).map(k=>[k,L(...labels[k])])}
  function profile(n,rows){
-  const heading=L("Match records","Feuilles de match");
-  const sets=splitSeasonRows(rows).flatMap(b=>["competitive","friendly"].filter(scope=>b[scope].length).map(scope=>({
+  const heading=L("More stats","Plus de stats");
+  const sets=splitSeasonRows(rows.filter(x=>x.g.date>="2027-01-01"&&x.g.match_log)).flatMap(b=>["competitive","friendly"].filter(scope=>b[scope].length).map(scope=>({
    id:b.id,scope,rows:b[scope],title:seasonLabel(b.id)+" · "+scopeName(scope)
   })));
-  if(!sets.length)return '<section class="card j27 record-panel"><h2>'+heading+'</h2><p class="hint">'+L("No matches recorded yet.","Aucun match enregistré pour le moment.")+'</p></section>';
+  if(!sets.length)return "";
   const preferred=sets.findIndex(s=>s.rows.some(x=>x.g.match_log));
   const selected=Math.max(0,preferred);
-  const picker=sets.length===1?'<span class="rec-category">'+esc(sets[0].title)+'</span>':
-   '<select data-record-picker aria-label="'+L("Season and category","Saison et catégorie")+'">'+sets.map((s,i)=>'<option value="'+i+'" '+(selected===i?'selected':'')+'>'+esc(s.title)+'</option>').join("")+'</select>';
   const panel=({id,scope,rows},index)=>{
    const complete=rows.filter(x=>x.g.match_log),r={};
    for(const x of complete)add(r,{...extra(x.g,x.g.teams.indexOf(x.tm),x.p),w:+(x.a>x.b)});
@@ -146,13 +144,8 @@ const J27=(()=>{
      ${metrics(L("Goals by type","Buts par type"),Object.keys(kinds),!Object.keys(kinds).some(k=>r[k]>0))}
     </div><div class="rec-end">${hint()}${history}</div></div>`;
   };
-  return '<section class="card j27 record-panel"><div class="rec-heading"><h2>'+heading+'</h2>'+picker+'</div>'+sets.map(panel).join("")+'</section>';
+  return '<details class="j27 record-panel"><summary>'+heading+'</summary>'+sets.map(panel).join("")+'</details>';
  }
- document.addEventListener("change",event=>{
-  const picker=event.target.closest("[data-record-picker]");
-  if(!picker)return;
-  for(const item of picker.closest(".record-panel").querySelectorAll("[data-record-set]"))item.hidden=item.dataset.recordSet!==picker.value;
- });
  function hint(){return '<p class="hint">'+L("GP and rates use complete match sheets only. A dash means unavailable.","Les MJ et les taux utilisent les feuilles complètes. Un tiret indique une donnée indisponible.")+'</p>'}
  function report(g){
   if(!g.match_log)return "";
@@ -230,7 +223,7 @@ const J27=(()=>{
  const unknown=()=>["N/A",L("N/A · Unknown player","N/A · Joueur non identifié")];
  const includeUnknown=names=>[unknown(),...names.filter(n=>!isNA(n))];
  const players=tm=>tm.roster.filter(p=>p.status!=="bench").map(p=>p.n);
- const msg=x=>{if($("jnotice"))$("jnotice").textContent=x;else toast(x)};
+ const msg=x=>{if($("review-status"))$("review-status").textContent=x;if($("jnotice"))$("jnotice").textContent=x;else toast(x)};
  const newForm=()=>({type:"scrimmage",friendly:false,notes:"",date:date(Date.now()),time:"12:00",motm:"",teams:TYPES.scrimmage.teams.map((n,i)=>({label:tn(n),color:defaultColor(n,i),captain:"",keeper:"",shots:0,roster:[]})),events:[]});
  let enterOpponents=false;
  const untracked=(b,i)=>{
@@ -288,10 +281,41 @@ const J27=(()=>{
   }).join("")+'</div><p class="hint">'+L("Goals add a shot automatically, except own goals. Use + for saved shots. One keeper per team for the entire match.","Un but ajoute un tir cadré, sauf un CSC. Utilise + pour un tir arrêté. Un gardien par équipe pour tout le match.")+'</p>'+
   '<section class="card"><h2>'+L("Goals","Buts")+'</h2>'+form.events.map((e,j)=>'<div class="jline"><b>'+(e.sec!=null?elapsed(e.sec):'—')+'</b><span>'+esc(e.s)+(e.og?' · '+t("og"):'')+(e.kind?' · '+kind(e.kind):'')+(e.sec!=null?' · '+exact(Date.parse(room.started)+1000*e.sec):'')+(e.a?'<br>'+L("Assist","Passe")+' · '+esc(e.a):'')+'</span>'+btn("correct:"+j,L("Edit","Modifier"))+btn("delete:"+j,"×")+'</div>').reverse().join("")+'</section>';
  }
+ function awardControl(){
+  if(form.friendly)return "";
+  const groups=form.teams.map(tm=>{
+   const active=players(tm).filter(n=>!isNA(n));
+   if(!active.length)return "";
+   return '<optgroup label="'+esc(tm.label)+'">'+options(active.map(n=>[n,fullName(n)+(fullName(n)===n?"":" · "+n)]),form.motm)+'</optgroup>';
+  }).join("");
+  return '<label class="award-select">'+L("Player of the match","Joueur du match")+'<select data-jfield="motm"><option value="">'+L("No award","Sans attribution")+'</option>'+groups+'</select></label>';
+ }
+ let pendingReview=false;
+ function stageReview(e){
+  const key=e.target.dataset?.jfield;
+  if(!room||panel!=="review"||!["motm","notes"].includes(key)||busy)return;
+  form={...form,[key]:e.target.value};
+  pendingReview=true;
+  const status=$("review-status");
+  if(status)status.textContent=L("Unsaved changes","Modifications non enregistrées");
+ }
+ async function flushReview(){
+  if(!pendingReview)return true;
+  const b=clone(form);
+  if(practice){pendingReview=false;return save(b)}
+  const status=$("review-status");
+  if(status)status.textContent=L("Saving…","Enregistrement…");
+  if(!await save(b))return false;
+  pendingReview=false;
+  if($("review-status"))$("review-status").textContent=L("Draft saved","Brouillon enregistré");
+  return true;
+ }
  function review(){
   return '<section class="card"><h2>'+L("Match review","Bilan du match")+'</h2>'+form.teams.map((tm,i)=>'<p><b>'+esc(tm.label)+'</b> · '+(untracked(form,i)?L("Goals only","Buts uniquement"):players(tm).length+' '+L("players","joueurs"))+' · '+tm.shots+' '+L("shots on target","tirs cadrés")+'</p>').join("")+
-   (form.friendly?'':'<h3>'+t("motm")+'</h3><div class="jchoices">'+form.teams.flatMap((tm,i)=>players(tm).filter(n=>!isNA(n)).map(n=>btn("star:"+i+":"+tm.roster.findIndex(p=>p.n===n),portrait(n)+esc(fullName(n))+'<small>'+esc(tm.label)+' · '+form.events.filter(e=>e.s===n&&!e.og).length+' '+t("gs")+' · '+form.events.filter(e=>e.a===n).length+' '+t("as_")+'</small>',form.motm===n?"chosen":""))).join("")+btn("clear",L("No award","Sans attribution"),!form.motm?"chosen":"")+'</div>')+
+   awardControl()+
    '<label>'+L("Match notes","Notes du match")+'<textarea maxlength="3000" data-jfield="notes">'+esc(form.notes)+'</textarea></label>'+
+   '<div id="review-status" role="status">'+(pendingReview?L("Unsaved changes","Modifications non enregistrées"):"")+'</div>'+
+   btn("save-review",L("Save draft","Enregistrer le brouillon"),"full")+
    (room.live&&!form.ended?"":btn("finish",practice?L("Finish practice","Terminer la simulation"):room.editing?L("Save corrections","Enregistrer les corrections"):L("Publish final score","Publier le résultat"),"primary full"))+'</section>';
  }
  function goalDialog(i,index=-1){
@@ -395,7 +419,7 @@ const J27=(()=>{
   box.innerHTML=html;enhance(box);
  }
  function adopt(x){
-  room=x;form=x.body;offset=Date.parse(x.now)-Date.now();draw();
+  pendingReview=false;room=x;form=x.body;offset=Date.parse(x.now)-Date.now();draw();
  }
  async function send(op,b=null,id=null){
   if(busy)return false;
@@ -403,10 +427,14 @@ const J27=(()=>{
   try{
    const result=await rpc(op,id||room?.id,room?.rev,b);
    if(!box?.isConnected)return false;
-   if(result.closed||result.game){if(result.game&&allowed()&&!isAdmin)editable.add(String(result.game));room=null;form=null;dialog?.close();await loadAll();tab=result.game?"games":"add";rememberView();render();return true}
+   if(result.closed||result.game){pendingReview=false;if(result.game&&allowed()&&!isAdmin)editable.add(String(result.game));room=null;form=null;dialog?.close();await loadAll();tab=result.game?"games":"add";rememberView();render();return true}
    if(result.conflict){
     dialog?.close();const latest=await rpc("read",room.id);
-    if(latest.closed){room=null;form=null;render()}else adopt(latest);
+    if(latest.closed){pendingReview=false;room=null;form=null;render()}else{
+     const keep=pendingReview?["motm","notes"].filter(k=>form[k]!==room.body[k]).map(k=>[k,form[k]]):[];
+     adopt(latest);
+     if(keep.length){form={...form,...Object.fromEntries(keep)};pendingReview=true;draw()}
+    }
     msg(L("Someone updated this sheet. Your change was not applied. Check and retry.","Feuille mise à jour par un autre logger. Ton action n’a pas été enregistrée. Vérifie et réessaie."));return false
    }
    if(["manual","start","edit"].includes(op))panel="score";
@@ -425,6 +453,11 @@ const J27=(()=>{
   const el=e.target.closest("[data-jdo]");if(!el||busy)return;
   const [a,x,y]=el.dataset.jdo.split(":"),i=Number(x),j=Number(y);
   const b=clone(form),tm=b.teams[i];
+  if(a==="save-review"){
+   if(!pendingReview){$("review-status").textContent=L("Draft up to date","Brouillon à jour");return}
+   return flushReview();
+  }
+  if(["panel","stop","leave"].includes(a)&&pendingReview&&!await flushReview())return;
   if(a==="identify"||a==="anonymous"){
    const side=b.teams[1];
    if(room)return;
@@ -458,7 +491,9 @@ const J27=(()=>{
   if(a==="finish"){
    if(room.live&&!b.ended)return msg(L("Stop the clock first.","Arrête le chrono avant de publier."));
    if(!practice&&!confirm(room.editing?L("Update this match and the standings?","Mettre à jour le match et le classement ?"):L("Publish this match to the standings?","Publier le résultat au classement ?")))return;
-   if(practice){practice=false;room=null;form=null;tab="home";render();return}
+   if(practice){pendingReview=false;practice=false;room=null;form=null;tab="home";render();return}
+   if(!await flushReview())return;
+   if($("review-status"))$("review-status").textContent=L("Saving changes…","Enregistrement en cours…");
    return send("publish");
   }
   if(a==="new"){
@@ -472,14 +507,14 @@ const J27=(()=>{
   if(a==="goal")return goalDialog(i);
   if(a==="correct")return goalDialog(b.events[i].t,i);
   if(a==="delete"){if(!confirm(L("Remove this goal?","Retirer ce but ?")))return;const [ev]=b.events.splice(i,1);if(!ev.og)b.teams[ev.t].shots--}
-  if(a==="star")b.motm=tm.roster[j].n;
-  if(a==="clear")b.motm="";
+
   if(a==="minus"||a==="plus")tm.shots=Math.min(999,Math.max(normal(b,i),tm.shots+(a==="plus"?1:-1)));
   await save(b);
  }
  async function change(e){
   const field=e.target.dataset.jfield;if(!field||busy)return;
   const [k,x,y]=field.split(":"),i=+x,b=clone(form),tm=b.teams[i],v=e.target.value;
+  if(k==="motm"||k==="notes")return stageReview(e);
   if(k==="captain"||k==="keeper"||k==="add"){
    if(!v)return draw();
    if((k==="add"||!isNA(v))&&!tm.roster.some(p=>p.n===v))tm.roster.push({n:v,status:room?"sub":"start",entry:room?.live&&!form.ended?seconds():null});
@@ -500,11 +535,11 @@ const J27=(()=>{
   await save(b);
  }
  async function poll(box){
-  if(busy||practice||!box.isConnected||document.hidden||chooser||dialog||box.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea"))return;
+  if(pendingReview||busy||practice||!box.isConnected||document.hidden||chooser||dialog||box.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea"))return;
   const id=room?.id,rev=room?.rev;
   try{
    const res=await rpc(id?"read":"list",id,rev);
-   if(!box.isConnected||busy||dialog||id!==room?.id||rev!==room?.rev)return;
+   if(pendingReview||!box.isConnected||busy||dialog||id!==room?.id||rev!==room?.rev)return;
    if(!id){$("jrooms").innerHTML=res.length?'<h3>'+L("Resume or join","Reprendre ou rejoindre")+'</h3>'+res.map(x=>btn("join:"+x.id,(x.editing?L("Correction","Correction"):x.live?L("Live","Direct"):L("Draft","Brouillon"))+" · "+esc(x.labels.join(" · "))+" · "+date(x.started)+" "+clock(x.started))).join(""):"";return}
    if(res.closed){room=null;form=null;await loadAll();render();return}
    if(!chooser&&!res.unchanged&&!box.contains(document.activeElement?.closest("input,select,textarea")))adopt(res);
@@ -515,16 +550,16 @@ const J27=(()=>{
   if(isAdmin&&(game&&!game.match_log||legacy&&!game)){
    legacy=false;bindGameEditor(v,game,()=>{S.edit=null;tab="games";render()});return;
   }
-  if(!form){enterOpponents=false;form=newForm()}
+  if(!form){pendingReview=false;enterOpponents=false;form=newForm()}
   v.innerHTML='<div class="j27"><h1>'+L("Match desk","Feuille de match")+'</h1><div id="jrooms" '+(room||practice?'hidden':'')+'></div><div id="jnotice" role="alert"></div><div id="desk27"></div></div>';
-  const box=$("desk27");v.onclick=action;v.onchange=change;
+  const box=$("desk27");v.onclick=action;v.onchange=change;v.oninput=stageReview;
   clearInterval(timer);let ticks=0,reading=false;
   timer=setInterval(async()=>{
    if(!box.isConnected){clearInterval(timer);return}
    if(room?.live&&!form?.ended&&$("jclock"))$("jclock").textContent=elapsed(seconds());
    if(++ticks%2===0&&!reading){reading=true;try{await poll(box)}finally{reading=false}}
   },1000);
-  if(game&&S.edit){room=null;practice=false;S.edit=null;send("edit",null,game.id);return}
+  if(game&&S.edit){pendingReview=false;room=null;practice=false;S.edit=null;send("edit",null,game.id);return}
   draw();poll(box);
  }
 
