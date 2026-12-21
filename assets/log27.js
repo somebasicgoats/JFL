@@ -109,13 +109,50 @@ const J27=(()=>{
  function value(r,k){const x=metric(r,k);return x==null?"—":x+((k.endsWith("Rate")||k==="accuracy")?"%":"")}
  function columns(wide){return (wide?Object.keys(labels):["played","winRate","saved","saveRate"]).map(k=>[k,L(...labels[k])])}
  function profile(n,rows){
-  const groups=splitSeasonRows(rows);
-  return '<section class="card j27"><h2>'+L("Match records","Feuilles de match")+'</h2>'+groups.map(b=>["competitive","friendly"].map(scope=>{
-   const set=b[scope];if(!set.length)return "";
-   const r={};for(const x of set)add(r,{...extra(x.g,x.g.teams.indexOf(x.tm),x.p),w:+(x.a>x.b)});
-   return '<details '+(r.played?'open':'')+'><summary>'+esc(seasonLabel(b.id))+' · '+scopeName(scope)+'</summary><div class="jmetrics">'+columns(true).map(([k,label])=>'<div>'+label+'<b>'+value(r,k)+'</b></div>').join("")+'</div></details>';
-  }).join("")).join("")+hint()+'</section>';
+  const heading=L("Match records","Feuilles de match");
+  const sets=splitSeasonRows(rows).flatMap(b=>["competitive","friendly"].filter(scope=>b[scope].length).map(scope=>({
+   id:b.id,scope,rows:b[scope],title:seasonLabel(b.id)+" · "+scopeName(scope)
+  })));
+  if(!sets.length)return '<section class="card j27 record-panel"><h2>'+heading+'</h2><p class="hint">'+L("No matches recorded yet.","Aucun match enregistré pour le moment.")+'</p></section>';
+  const preferred=sets.findIndex(s=>s.rows.some(x=>x.g.match_log));
+  const selected=Math.max(0,preferred);
+  const picker=sets.length===1?'<span class="rec-category">'+esc(sets[0].title)+'</span>':
+   '<select data-record-picker aria-label="'+L("Season and category","Saison et catégorie")+'">'+sets.map((s,i)=>'<option value="'+i+'" '+(selected===i?'selected':'')+'>'+esc(s.title)+'</option>').join("")+'</select>';
+  const panel=({id,scope,rows},index)=>{
+   const complete=rows.filter(x=>x.g.match_log),r={};
+   for(const x of complete)add(r,{...extra(x.g,x.g.teams.indexOf(x.tm),x.p),w:+(x.a>x.b)});
+   const history='<button class="btn ghost rec-history" type="button" data-log-season="'+esc(id)+'" data-log-scope="'+scope+'" data-log-type="all">'+L("View game log","Voir les matchs")+' '+leagueArrow+'</button>';
+   const open='<div data-record-set="'+index+'" '+(selected===index?'':'hidden')+'>';
+   if(!complete.length)return open+'<p class="hint">'+L("No complete match sheets for this period. Earlier results are available in the game log.","Aucune feuille complète pour cette période. Les résultats restent disponibles dans l’historique.")+'</p>'+history+'</div>';
+   const draws=complete.filter(x=>x.a===x.b).length;
+   const results=[["win",L("Wins","Victoires"),r.won],["draw",L("Draws","Nuls"),draws],["loss",L("Losses","Défaites"),r.played-r.won-draws]];
+   const metrics=(title,keys,folded=false)=>{
+    const missing=keys.every(k=>metric(r,k)==null);
+    const group=folded||missing?"details":"div",tag=group==="details"?"summary":"h3";
+    const names={subs:L("Sub appearances","Entrées en jeu"),caps:L("As captain","Comme capitaine"),capWins:L("Wins as captain","Victoires comme capitaine"),gk:L("Games in goal","Matchs comme gardien"),attempts:L("Passes attempted","Passes tentées"),completed:L("Passes completed","Passes réussies"),accuracy:L("Pass accuracy","Précision des passes")};
+    return '<'+group+' class="rec-group"><'+tag+'>'+title+(missing?' <small>'+L("Not recorded","Non renseigné")+'</small>':'')+'</'+tag+'><dl>'+keys.map(k=>'<div><dt>'+esc(names[k]||L(...labels[k]))+'</dt><dd>'+value(r,k)+'</dd></div>').join("")+'</dl></'+group+'>';
+   };
+   return open+`<div class="rec-summary">
+    <div class="rec-ring" style="--rate:${r.winRate}%"><b>${value(r,"winRate")}</b><span>${L("Win rate","Victoires")}</span></div>
+    <div class="rec-breakdown"><strong>${r.played} ${r.played===1?L("complete sheet","feuille complète"):L("complete sheets","feuilles complètes")}</strong>
+     <div class="rec-bar" aria-hidden="true">${results.map(([key,,num])=>'<i class="rec-'+key+'" style="flex:'+num+'"></i>').join("")}</div>
+     <div class="rec-results">${results.map(([key,label,num])=>'<div class="rec-'+key+'"><b>'+num+'</b>'+label+'</div>').join("")}</div>
+    </div></div>
+    <div class="rec-groups">
+     ${metrics(L("Appearances","Participation"),["starts","subs","caps","capWins"])}
+     ${r.gk?metrics(L("Goalkeeping","Gardien"),["gk","faced","saved","saveRate"]):""}
+     ${metrics(L("Passing & duels","Passes et duels"),["dribbles","tackles","attempts","completed","accuracy"])}
+     ${!r.gk?metrics(L("Goalkeeping","Gardien"),["gk","faced","saved","saveRate"],true):""}
+     ${metrics(L("Goals by type","Buts par type"),Object.keys(kinds),!Object.keys(kinds).some(k=>r[k]>0))}
+    </div><div class="rec-end">${hint()}${history}</div></div>`;
+  };
+  return '<section class="card j27 record-panel"><div class="rec-heading"><h2>'+heading+'</h2>'+picker+'</div>'+sets.map(panel).join("")+'</section>';
  }
+ document.addEventListener("change",event=>{
+  const picker=event.target.closest("[data-record-picker]");
+  if(!picker)return;
+  for(const item of picker.closest(".record-panel").querySelectorAll("[data-record-set]"))item.hidden=item.dataset.recordSet!==picker.value;
+ });
  function hint(){return '<p class="hint">'+L("GP and rates use complete match sheets only. A dash means unavailable.","Les MJ et les taux utilisent les feuilles complètes. Un tiret indique une donnée indisponible.")+'</p>'}
  function report(g){
   if(!g.match_log)return "";
