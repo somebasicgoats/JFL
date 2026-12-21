@@ -88,10 +88,10 @@ function ratingDetail(row){
 function playerForm(name,filterGame=g=>!g.friendly){
   return formSample(loggedPlayer(name).filter(r=>filterGame(r.g)).map(r=>({...r,value:lineRating(r)})));
 }
-function passesFilters(g){
+function passesFilters(g,ignorePeriod=false){
   return !!g.friendly===filter.startsWith("friendly")&&
     (filter==="all"||filter==="friendly"||filter===g.type||filter==="friendly-"+g.type)&&
-    inPeriod(g.date,statsPeriod)&&inSeason(g.date,statsSeason())&&
+    (ignorePeriod||inPeriod(g.date,statsPeriod))&&inSeason(g.date,statsSeason())&&
     (!dateRange.from||g.date>=dateRange.from)&&(!dateRange.to||g.date<=dateRange.to);
 }
 function scoreTag(value,count){

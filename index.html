@@ -913,19 +913,37 @@ html[data-theme=mono] #view .jfl-news-report:focus-visible { outline-color: #fff
 #view #rank-options .team-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #view #rank-options :is(.fld,.role-bar,.role-bar>div,.period-bar,.filters){min-width:0;max-width:100%;flex-wrap:wrap}
 #view #tbl{padding:0;margin-bottom:12px;scroll-margin-top:120px}
-#view #tbl :is(td,th):nth-child(3){color:var(--ac);background:color-mix(in srgb,var(--ac) 7%,var(--card));font-weight:750;font-variant-numeric:tabular-nums}
+#view .rank-tools{grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto auto;margin-bottom:8px}
+#view .rank-periods{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#view .rank-periods .seg{margin:0;flex:1;display:flex;min-width:0}
+#view .rank-periods .seg button{min-width:0;flex:1;padding:8px 4px;min-height:40px;font-size:14px;letter-spacing:0}
+#view .rank-periods select{max-width:100%;min-width:0;min-height:42px;flex:1;font-size:16px}
+#view #tbl{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+#view #tbl table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#view #tbl :is(th,td){white-space:nowrap;padding:10px 9px}
+#view #tbl th{height:44px}
+#view #tbl :is(th,td):nth-child(2){position:sticky;left:0;z-index:2;background:var(--card);box-shadow:1px 0 var(--bd);max-width:clamp(110px,34vw,230px);white-space:normal;overflow-wrap:anywhere}
+#view #tbl th[data-s]:not([aria-sort="none"]),#view #tbl td.sorted{color:var(--ac);background:color-mix(in srgb,var(--ac) 7%,var(--card));font-weight:750}
+#view #tbl th[data-s]::after{content:"";display:inline-block;width:14px}
+#view #tbl th[aria-sort=ascending]::after{content:"↑"}
+#view #tbl th[aria-sort=descending]::after{content:"↓"}
+#view #tbl th[data-s=ov]{border-left:2px solid var(--ac)}
+@media(max-width:720px){
+ #view .rank-tools{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ #view #sq{grid-row:2;grid-column:1}
+ #view #stat-cols{grid-row:2;grid-column:2;font-size:14px;padding:6px 9px}
+ #view .rank-periods select{flex-basis:100%;width:100%}
+ #view #tbl :is(th,td){padding:9px 5px;font-size:13px}
+ #view #tbl th{font-size:11px}
+ #view #tbl .pl{white-space:normal;overflow-wrap:anywhere;margin-right:2px}
+ #view #tbl .jfl-stat-rank{padding-inline:5px}
+}
 #view #tbl th[data-s]{cursor:pointer}
 #view .admin-jump{display:none}
 #view .admin-body,#view .admin-body>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
 #view .admin-body :is(select,input,textarea,.fld){min-width:0;max-width:100%;box-sizing:border-box}
 #view [data-copy-match]{min-height:40px}
 @media(max-width:840px){
- #view .rank-tools{gap:7px}
- #view #sq{grid-column:1/3;grid-row:2}
- #view #filter-title{grid-row:2}
- #view .rank-tools{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 34px 44px}
- #view .rank-tools label{grid-column:2/4}
- #view #filter-title{grid-column:3/5}
  #view[data-screen=leaders] .section-intro{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 4px;padding:0}
  #view[data-screen=leaders] .section-intro h1{margin:0;font-size:28px}
  #view[data-screen=leaders] .share-control{margin:0;gap:3px;font-size:12px;flex-wrap:wrap}
@@ -936,21 +954,7 @@ html[data-theme=mono] #view .jfl-news-report:focus-visible { outline-color: #fff
  #view .admin-heading h1{font-size:26px}
  #view .admin-body :is(input,select,textarea){font-size:16px}
  #view .admin-body :is(.team-fields,.admin-player){grid-template-columns:minmax(0,1fr);flex-wrap:wrap}
- #view #tbl table.compact{table-layout:fixed;width:100%;min-width:0}
- #view #tbl .compact :is(td,th){white-space:normal;overflow-wrap:anywhere;text-align:center;padding:12px 4px;position:static;min-width:0;font-size:14px}
- #view #tbl .compact th{font-size:12px}
- #view #tbl .compact :is(td,th):nth-child(n+5){display:none}
- #view #tbl .compact :is(td,th):nth-child(1){width:9%}
- #view #tbl .compact :is(td,th):nth-child(2){width:43%;text-align:left}
- #view #tbl .compact :is(td,th):nth-child(3){width:27%}
- #view #tbl .compact .pl{white-space:normal;overflow-wrap:anywhere}
- #view #tbl .compact .pp{display:none}
  #view #rank-options .role-bar>div{display:flex;flex-wrap:wrap;gap:5px}
-}
-@media(max-width:380px){
- #view #tbl .compact :is(td,th):nth-child(4){display:none}
- #view #tbl .compact :is(td,th):nth-child(2){width:52%}
- #view #tbl .compact :is(td,th):nth-child(3){width:36%}
 }
 #view #rank-options .rank-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 #view .section-intro .share-control{flex-wrap:wrap;min-width:0}
@@ -1139,7 +1143,7 @@ commit;
 <script src="/assets/dugout.js"></script>
 <script src="/assets/season.js"></script>
 <script src="/assets/player.js"></script>
-<script src="/assets/performance.js?v=31"></script>
+<script src="/assets/performance.js?v=32"></script>
 <script src="/assets/motion.js"></script>
 <script src="/assets/manager.js"></script>
 <script>
@@ -1537,8 +1541,8 @@ function fixtureTotals(matches){
 let wideStats=false,ascending=false,filtersOpen=false;
 function leaderboardColumns(full){
  const cols=[["formScore","formScore"],["ga","ga"],["g","goals"],["a","assists"],["c","csa"]];
- if(full)cols.push(["o","og"],["w","wins"],["m","motm"]);
- cols.push(...J27.columns(full));
+ cols.push(["o","og"],["w","wins"],["m","motm"]);
+ cols.push(...J27.columns(true));
  if(full)cols.push(...["ov",...(statsCard==="keeper"?keeperKeys:fieldKeys)].map(k=>[k,k==="ov"?"OVR":k.toUpperCase()]));
  if(isAdmin&&!filter.startsWith("friendly"))cols.push(["pts","pts"]);
  return cols;
@@ -1561,7 +1565,7 @@ function formIndex(){
  return index;
 }
 function filterTitle(){
- const count=statPositions.size+Number(positionOrder)+Number(!!dateRange.from)+Number(!!dateRange.to)+Number(filter!=="all")+Number(statsPeriod.mode!=="all");
+ const count=statPositions.size+Number(positionOrder)+Number(!!dateRange.from)+Number(!!dateRange.to)+Number(filter!=="all");
  return phrase("Filters","Filtres")+(count?" · "+count:"");
 }
 function tableHTML(){
@@ -1576,34 +1580,48 @@ function tableHTML(){
   const a=metric(x),b=metric(y);
   return (positionOrder?positionRank(x)-positionRank(y):0)||Number(a==null)-Number(b==null)||(ascending?a-b:b-a)||y.g-x.g||x.n.localeCompare(y.n);
  });
- const current=leaderboardColumns(true).find(c=>c[0]===sk);
- const cols=[current,...leaderboardColumns(wideStats).filter(c=>c[0]!==sk)];
+ const cols=leaderboardColumns(wideStats);
  const value=(r,k)=>k==="formScore"?scoreTag(r.formScore,r.count):advanced.has(k)?J27.value(r,k):r[k];
- return '<table class="'+(wideStats?'expanded':'compact')+'"><thead><tr><th class="jfl-stat-rank" scope="col">#</th><th scope="col">'+t("players")+'</th>'+cols.map(([k,label])=>'<th scope="col" tabindex="0" aria-sort="'+(sk===k?(ascending?'ascending':'descending'):'none')+'" data-s="'+k+'">'+esc(t(label))+(sk===k?(ascending?' ↑':' ↓'):'')+'</th>').join("")+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr data-rank="'+(i+1)+'" '+(matchesName(r.n)?'':'hidden')+'><td class="jfl-stat-rank">'+(i+1)+'</td><td><a href="#view" class="pl" data-pl="'+esc(r.n)+'">'+esc(r.n)+'</a>'+posTag(nk(r.n))+'</td>'+cols.map(([k])=>'<td>'+value(r,k)+'</td>').join("")+'</tr>').join("")+'</tbody></table><div class="empty" '+(rows.some(r=>matchesName(r.n))?'hidden':'')+'>'+t("noplayers")+'</div>';
+ return '<table class="'+(wideStats?'expanded':'compact')+'"><thead><tr><th class="jfl-stat-rank" scope="col">#</th><th scope="col">'+t("players")+'</th>'+cols.map(([k,label])=>'<th scope="col" tabindex="0" aria-sort="'+(sk===k?(ascending?'ascending':'descending'):'none')+'" data-s="'+k+'">'+esc(t(label))+'</th>').join("")+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr data-rank="'+(i+1)+'" '+(matchesName(r.n)?'':'hidden')+'><td class="jfl-stat-rank">'+(i+1)+'</td><td><a href="#view" class="pl" data-pl="'+esc(r.n)+'">'+esc(r.n)+'</a>'+posTag(nk(r.n))+'</td>'+cols.map(([k])=>'<td'+(sk===k?' class="sorted"':'')+'>'+value(r,k)+'</td>').join("")+'</tr>').join("")+'</tbody></table><div class="empty" '+(rows.some(r=>matchesName(r.n))?'hidden':'')+'>'+t("noplayers")+'</div>';
+}
+function rankPeriods(){
+ const mode=statsPeriod.mode;
+ const controls=segments("stats-period",mode,[["all",phrase("All dates","Toutes les dates")],["month",phrase("Month","Mois")],["week",phrase("Week","Semaine")]]);
+ if(mode==="all")return controls;
+ const month=mode==="month";
+ const key=d=>month?d.slice(0,7)+"-01":monday(d);
+ const dates=[...new Set(S.games.filter(g=>g.date&&passesFilters(g,true)).map(g=>key(g.date)))].sort().reverse();
+ const current=statsPeriod.date?key(statsPeriod.date):"";
+ statsPeriod.date=dates.includes(current)?current:(dates[0]||today);
+ if(!dates.length)return controls+'<div class="hint">'+phrase("No games for these filters.","Aucun match pour ces filtres.")+'</div>';
+ const label=month?phrase("Month","Mois"):phrase("Week","Semaine");
+ return controls+'<select aria-label="'+label+'" id="rank-period">'+dates.map(d=>'<option value="'+d+'" '+(d===statsPeriod.date?'selected':'')+'>'+esc(month?fm(d):fd(d)+' – '+fd(shiftDay(d,6)))+'</option>').join("")+'</select>';
 }
 function leadersView(){
- const cols=leaderboardColumns(true);
+ const cols=leaderboardColumns(wideStats);
  if(!cols.some(([k])=>k===sortKey)){sortKey="g";ascending=false}
- const labels={ga:phrase("Goals + assists","Buts + passes"),c:phrase("Clean sheets","Blanchissages"),m:phrase("Player of the match","Joueur du match"),a:phrase("Assists","Passes décisives"),o:phrase("Own goals","Buts contre son camp"),played:phrase("Games played","Matchs joués")};
  return screenIntro(t("leaders"),"bars",shareButton("page","leaders",phrase("Copy link","Copier le lien")))+
- '<div class="rank-tools">'+seasonSelect("stats-season",statsSeason())+'<label>'+phrase("Sort by","Trier par")+'<select id="rank-sort">'+cols.map(([k,label])=>'<option value="'+k+'" '+(k===sortKey?'selected':'')+'>'+esc(labels[k]||t(label))+'</option>').join("")+'</select></label><button class="btn ghost" id="rank-dir" aria-label="'+(ascending?phrase("Sort descending","Tri décroissant"):phrase("Sort ascending","Tri croissant"))+'">'+(ascending?'↑':'↓')+'</button>'+
- '<input type="search" id="sq" aria-label="'+esc(t("searchp"))+'" placeholder="'+esc(t("searchp"))+'" value="'+esc(q)+'"><button class="btn ghost" id="filter-title" aria-controls="rank-options" aria-expanded="'+filtersOpen+'">'+filterTitle()+'</button></div>'+
- '<section id="rank-options" class="card" '+(filtersOpen?'':'hidden')+'>'+'<select id="flt" aria-label="'+phrase("Match type","Type de match")+'"><optgroup label="'+phrase("Competition","Compétition")+'"><option value="all">'+t("allt")+'</option><option value="scrimmage">'+t("t_scr")+'</option><option value="vs">'+esc(tyl('vs'))+'</option></optgroup><optgroup label="'+phrase("Friendly matches","Matchs amicaux")+'">'+["friendly","friendly-scrimmage","friendly-vs"].map((k,i)=>'<option value="'+k+'">'+[phrase("All friendlies","Tous les amicaux"),tyl("scrimmage"),tyl("vs")][i]+'</option>').join("")+'</optgroup></select>'+periodControls(statsPeriod,'stats')+statFilters()+'<small>'+phrase('Player attributes','Attributs des joueurs')+'</small>'+roleSwitch('stats',statsCard)+'<div class="rank-footer"><button class="btn ghost" id="stat-cols" aria-expanded="'+wideStats+'">'+(wideStats?phrase("Compact view","Vue compacte"):phrase("All columns","Toutes les colonnes"))+'</button><button class="btn ghost" id="rank-reset">'+phrase("Reset","Réinitialiser")+'</button><button class="btn" id="rank-done">'+phrase("Show results","Voir le classement")+'</button></div></section>'+
+ '<div class="rank-tools">'+seasonSelect("stats-season",statsSeason())+
+ '<input type="search" id="sq" aria-label="'+esc(t("searchp"))+'" placeholder="'+esc(t("searchp"))+'" value="'+esc(q)+'"><button class="btn ghost" id="filter-title" aria-controls="rank-options" aria-expanded="'+filtersOpen+'">'+filterTitle()+'</button><button class="btn ghost" id="stat-cols" aria-expanded="'+wideStats+'">'+(wideStats?phrase("Hide ratings","− Cartes"):phrase("+ Card ratings","+ Cartes"))+'</button></div>'+
+ '<div class="rank-periods">'+rankPeriods()+'</div>'+(wideStats?roleSwitch('stats',statsCard):'')+
+ '<section id="rank-options" class="card" '+(filtersOpen?'':'hidden')+'>'+'<select id="flt" aria-label="'+phrase("Match type","Type de match")+'"><optgroup label="'+phrase("Competition","Compétition")+'"><option value="all">'+t("allt")+'</option><option value="scrimmage">'+t("t_scr")+'</option><option value="vs">'+esc(tyl('vs'))+'</option></optgroup><optgroup label="'+phrase("Friendly matches","Matchs amicaux")+'">'+["friendly","friendly-scrimmage","friendly-vs"].map((k,i)=>'<option value="'+k+'">'+[phrase("All friendlies","Tous les amicaux"),tyl("scrimmage"),tyl("vs")][i]+'</option>').join("")+'</optgroup></select>'+statFilters()+'<div class="rank-footer"><button class="btn ghost" id="rank-reset">'+phrase("Reset","Réinitialiser")+'</button><button class="btn" id="rank-done">'+phrase("Show results","Voir le classement")+'</button></div></section>'+
  '<div class="card tbl" id="tbl">'+tableHTML()+'</div>'+formKey()+J27.hint()+'<div class="hint">'+(isAdmin?tf("lbhint",PTS)+' ':'')+t("lbsort")+'</div>';
 }
 function bindRanks(v){
- const sort=(key,asc)=>{sortKey=key;ascending=asc;$("rank-sort").value=key;
- $("rank-dir").textContent=asc?"↑":"↓";$("rank-dir").setAttribute("aria-label",asc?phrase("Sort descending","Tri décroissant"):phrase("Sort ascending","Tri croissant"));
- $("tbl").innerHTML=tableHTML();$("tbl").scrollLeft=0};
- $("rank-sort").onchange=e=>sort(e.target.value,false);
- $("rank-dir").onclick=()=>sort(sortKey,!ascending);
+ const sort=(key,asc)=>{
+  const table=$("tbl"),offset=table.scrollLeft;
+  sortKey=key;ascending=asc;
+  if(positionOrder){positionOrder=false;v.querySelector(".role-bar").outerHTML=positionBar()}
+  table.innerHTML=tableHTML();table.scrollLeft=offset;
+ };
+ if($("rank-period"))$("rank-period").onchange=e=>{statsPeriod.date=e.target.value;$("tbl").innerHTML=tableHTML()};
  $("filter-title").onclick=()=>{filtersOpen=!filtersOpen;$("rank-options").hidden=!filtersOpen;$("filter-title").setAttribute("aria-expanded",String(filtersOpen))};
  $("rank-done").onclick=()=>{$("filter-title").click();$("filter-title").focus()};
  $("rank-reset").onclick=()=>{statPositions.clear();positionOrder=false;dateRange.from=dateRange.to=q="";statsPeriod.mode="all";statsPeriod.date=today;filter="all";filtersOpen=false;render()};
- $("stat-cols").onclick=()=>{wideStats=!wideStats;filtersOpen=false;render();$("filter-title").focus()};
+ $("stat-cols").onclick=()=>{wideStats=!wideStats;render();$("stat-cols").focus({preventScroll:true});if(wideStats){const box=$("tbl"),cell=box.querySelector("th[data-s=ov]");box.scrollLeft=cell.getBoundingClientRect().left-box.getBoundingClientRect().left-box.querySelector("th:nth-child(2)").offsetWidth-8}};
  $("flt").value=filter;$("flt").onchange=()=>{filter=gv("flt");render()};
  $("sq").oninput=()=>{q=gv("sq");let any=false;for(const row of $("tbl").querySelectorAll("tr[data-rank]")){row.hidden=!matchesName(row.querySelector("[data-pl]").dataset.pl);if(!row.hidden)any=true}$("tbl").querySelector(".empty").hidden=any};
- $("tbl").onkeydown=e=>{const h=e.target.closest("th[data-s]");if(h&&["Enter"," "].includes(e.key)){e.preventDefault();h.click();$("tbl").querySelector("th[data-s]")?.focus()}};
+ $("tbl").onkeydown=e=>{const h=e.target.closest("th[data-s]");if(h&&["Enter"," "].includes(e.key)){e.preventDefault();h.click();$("tbl").querySelector('th[data-s="'+sortKey+'"]')?.focus({preventScroll:true})}};
  v.onclick=e=>{const h=e.target.closest("th[data-s]");if(h)sort(h.dataset.s,h.dataset.s===sortKey&&!ascending)};
 }
 /* ---------- players / profiles ---------- */
@@ -1975,7 +1993,7 @@ function matchTypeLabel(g){return tyl(g.type)+(g.friendly?' · '+phrase("Friendl
 function inPeriod(date,p){
  if(p.mode==="all")return true;
  if(p.mode==="month")return date.slice(0,7)===p.date.slice(0,7);
- const start=monday(p.date);return date>=start&&date<=shiftDay(start,4);
+ const start=monday(p.date);return date>=start&&date<=shiftDay(start,p===statsPeriod?6:4);
 }
 function segments(key,selected,entries){return '<div class="seg switches">'+entries.map(([val,label])=>'<button type="button" data-switch="'+key+'" data-value="'+val+'" aria-pressed="'+(selected===val)+'" class="'+(selected===val?'on':'')+'">'+esc(label)+'</button>').join("")+'</div>'}
 function periodControls(p,id){
@@ -2123,7 +2141,8 @@ document.addEventListener("click",e=>{
  if(k==="analysis-role")analyticsMode=v;
  if(k==="stats-role"){statsCard=v;if(["ov",...ATT].includes(sortKey))sortKey="ov"}
  if(k==="record-sort")recordOrder=v;
- if(k==="stats-period"||k==="record-period")(k==="stats-period"?statsPeriod:recordPeriod).mode=v;
+ if(k==="stats-period"){if(statsPeriod.mode!==v)statsPeriod.date="";statsPeriod.mode=v}
+ if(k==="record-period")recordPeriod.mode=v;
  render();if(k==="profile")document.querySelector(".profile-nav .on")?.focus({preventScroll:true});if(k==="career")document.querySelector(".jfl-manager-nav .on")?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
 });
 function dataError(err){return /42P01|PGRST20[245]|42703|42883/.test(err?.code||"")?phrase("Database setup required. Open Admin → Database setup.","Configuration requise. Ouvrir Admin → Configuration de la base."):(err?.message||phrase("Connection failed. Try again.","Connexion impossible. Réessaie."))}
@@ -2441,7 +2460,7 @@ document.addEventListener("submit",async e=>{
  }catch(err){fail(err)}finally{btn.disabled=false}
 });
 document.addEventListener("change",e=>{
- const el=e.target;if(el.id==="stats-season"){statsSelection=el.value;render();return}if(el.id==="global-season"){seasonFilter=el.value;render()}
+ const el=e.target;if(el.id==="stats-season"){statsSelection=el.value;statsPeriod.date="";dateRange.from=dateRange.to="";render();return}if(el.id==="global-season"){seasonFilter=el.value;render()}
  if(el.id==="record-season"){
   recordMatchScope=Object.hasOwn(recordMatchTypes,el.value)?el.value:"";
   if(!recordMatchScope)seasonFilter=el.value;
@@ -2449,7 +2468,7 @@ document.addEventListener("change",e=>{
  }
  if(el.id==="profile-season"){profileSeason=el.value;render();$("profile-season")?.focus({preventScroll:true})}
  if(el.id==="group-season"){groupSeason=el.value;render()}
- if(el.id==="stat-from"||el.id==="stat-to"){dateRange[el.id.slice(5)]=el.value;$("tbl").innerHTML=tableHTML()}
+ if(el.id==="stat-from"||el.id==="stat-to"){dateRange[el.id.slice(5)]=el.value;document.querySelector(".rank-periods").innerHTML=rankPeriods();bindRanks($("view"));$("tbl").innerHTML=tableHTML()}
 
 });
 document.addEventListener("click",e=>{if(!e.target.closest(".global-search"))$("global-player-results").hidden=true});
